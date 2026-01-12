@@ -1,0 +1,328 @@
+﻿@model Dictionary<string, object>
+@{
+    ViewData["Title"] = "Dashboard";
+    var estadoCaja = Model.ContainsKey("EstadoCaja") ? (Dictionary<string, object>)Model["EstadoCaja"] : new Dictionary<string, object>();
+    var hayCajaAbierta = estadoCaja.ContainsKey("hayCajaAbierta") && (bool)estadoCaja["hayCajaAbierta"];
+    var metricas = Model.ContainsKey("Metricas") ? (Dictionary<string, object>)Model["Metricas"] : new Dictionary<string, object>();
+    var reporteHoy = Model.ContainsKey("ReporteHoy") ? (Dictionary<string, object>)Model["ReporteHoy"] : new Dictionary<string, object>();
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1"><i class="fas fa-home me-2"></i>Dashboard</h2>
+        <p class="text-muted mb-0">Bienvenido al sistema D'MaryuMarket</p>
+    </div>
+    <div class="text-end">
+        <small class="text-muted d-block">Fecha: @DateTime.Now.ToString("dd/MM/yyyy")</small>
+        <small class="text-muted">Hora: <span id="reloj">@DateTime.Now.ToString("HH:mm:ss")</span></small>
+    </div>
+</div>
+
+<!-- Alerta de Caja -->
+@if (!hayCajaAbierta)
+{
+    <div class="alert alert-warning d-flex align-items-center mb-4" role="alert">
+        <i class="fas fa-exclamation-triangle fa-2x me-3"></i>
+        <div class="flex-grow-1">
+            <h5 class="alert-heading mb-1">⚠️ Caja Cerrada</h5>
+            <p class="mb-2">No hay una caja abierta. Debe abrir la caja antes de realizar ventas.</p>
+            <a href="@Url.Action("Abrir", "Caja")" class="btn btn-warning btn-sm">
+                <i class="fas fa-unlock me-1"></i>Abrir Caja Ahora
+            </a>
+        </div>
+    </div>
+}
+else
+{
+    var montoInicial = estadoCaja.ContainsKey("montoInicial") ? Convert.ToDecimal(estadoCaja["montoInicial"]) : 0m;
+    var fechaApertura = estadoCaja.ContainsKey("fechaApertura") ? Convert.ToDateTime(estadoCaja["fechaApertura"]) : DateTime.Now;
+
+    <div class="alert alert-success d-flex align-items-center mb-4">
+        <i class="fas fa-check-circle fa-2x me-3"></i>
+        <div class="flex-grow-1">
+            <h5 class="alert-heading mb-1">✓ Caja Abierta</h5>
+            <p class="mb-0">
+                Monto inicial: <strong>S/ @montoInicial.ToString("N2")</strong> |
+                Abierta desde: <strong>@fechaApertura.ToString("HH:mm")</strong>
+            </p>
+        </div>
+        <a href="@Url.Action("Index", "Venta")" class="btn btn-success">
+            <i class="fas fa-cash-register me-1"></i>Ir a Ventas
+        </a>
+    </div>
+}
+
+<!-- Tarjetas de Métricas Rápidas -->
+<div class="row g-3 mb-4">
+    <!-- Ventas Hoy -->
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="text-muted mb-1 small">Ventas Hoy</p>
+                        <h4 class="mb-0 fw-bold text-primary">
+                            S/ @(reporteHoy.ContainsKey("totalVentas") ? Convert.ToDecimal(reporteHoy["totalVentas"]).ToString("N2") : "0.00")
+                        </h4>
+                        <small class="text-muted">
+                            @(reporteHoy.ContainsKey("numeroVentas") ? reporteHoy["numeroVentas"] : 0) transacciones
+                        </small>
+                    </div>
+                    <div class="rounded-circle bg-primary bg-opacity-10 p-3">
+                        <i class="fas fa-dollar-sign fa-2x text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ganancias Hoy -->
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="text-muted mb-1 small">Ganancias Hoy</p>
+                        <h4 class="mb-0 fw-bold text-success">
+                            S/ @(reporteHoy.ContainsKey("totalGanancias") ? Convert.ToDecimal(reporteHoy["totalGanancias"]).ToString("N2") : "0.00")
+                        </h4>
+                        <small class="text-muted">
+                            Ticket promedio: S/ @(reporteHoy.ContainsKey("ticketPromedio") ? Convert.ToDecimal(reporteHoy["ticketPromedio"]).ToString("N2") : "0.00")
+                        </small>
+                    </div>
+                    <div class="rounded-circle bg-success bg-opacity-10 p-3">
+                        <i class="fas fa-chart-line fa-2x text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Productos -->
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="text-muted mb-1 small">Total Productos</p>
+                        <h4 class="mb-0 fw-bold text-info">
+                            @(metricas.ContainsKey("totalProductos") ? metricas["totalProductos"] : 0)
+                        </h4>
+                        <small class="text-muted">
+                            Valor: S/ @(metricas.ContainsKey("valorInventario") ? Convert.ToDecimal(metricas["valorInventario"]).ToString("N2") : "0.00")
+                        </small>
+                    </div>
+                    <div class="rounded-circle bg-info bg-opacity-10 p-3">
+                        <i class="fas fa-boxes fa-2x text-info"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alertas -->
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="text-muted mb-1 small">Alertas Activas</p>
+                        <h4 class="mb-0 fw-bold text-warning">
+                            @((metricas.ContainsKey("productosStockBajo") ? Convert.ToInt32(metricas["productosStockBajo"]) : 0) +
+                                (metricas.ContainsKey("lotesProximosVencer") ? Convert.ToInt32(metricas["lotesProximosVencer"]) : 0))
+                        </h4>
+                        <small class="text-muted">
+                            Stock bajo: @(metricas.ContainsKey("productosStockBajo") ? metricas["productosStockBajo"] : 0) |
+                            Vencimientos: @(metricas.ContainsKey("lotesProximosVencer") ? metricas["lotesProximosVencer"] : 0)
+                        </small>
+                    </div>
+                    <div class="rounded-circle bg-warning bg-opacity-10 p-3">
+                        <i class="fas fa-exclamation-triangle fa-2x text-warning"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Contenido Principal -->
+<div class="row g-4">
+    <!-- Columna Izquierda: Alertas -->
+    <div class="col-lg-6">
+        <!-- Stock Bajo -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0"><i class="fas fa-arrow-down text-warning me-2"></i>Stock Bajo</h6>
+                <a href="@Url.Action("StockBajo", "Almacen")" class="btn btn-sm btn-outline-primary">Ver Todos</a>
+            </div>
+            <div class="card-body">
+                @if (Model.ContainsKey("ProductosStockBajo"))
+                {
+                    var productosStockBajo = (IEnumerable<dynamic>)Model["ProductosStockBajo"];
+                    if (productosStockBajo.Any())
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th class="text-end">Stock Actual</th>
+                                        <th class="text-end">Stock Mínimo</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var producto in productosStockBajo)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <div>@producto.NombreProducto</div>
+                                                <small class="text-muted">@producto.NombreCategoria</small>
+                                            </td>
+                                            <td class="text-end">
+                                                <span class="badge bg-warning">@producto.StockActual</span>
+                                            </td>
+                                            <td class="text-end">@producto.StockMinimo</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted text-center mb-0">✓ No hay productos con stock bajo</p>
+                    }
+                }
+            </div>
+        </div>
+
+        <!-- Productos Sin Stock -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0"><i class="fas fa-times-circle text-danger me-2"></i>Sin Stock</h6>
+                <span class="badge bg-danger">@(metricas.ContainsKey("productosSinStock") ? metricas["productosSinStock"] : 0)</span>
+            </div>
+            <div class="card-body">
+                @if (Model.ContainsKey("ProductosSinStock"))
+                {
+                    var productosSinStock = (IEnumerable<dynamic>)Model["ProductosSinStock"];
+                    if (productosSinStock.Any())
+                    {
+                        <div class="list-group list-group-flush">
+                            @foreach (var producto in productosSinStock)
+                            {
+                                <div class="list-group-item px-0 border-0">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <div>@producto.NombreProducto</div>
+                                            <small class="text-muted">@producto.CodigoBarras</small>
+                                        </div>
+                                        <span class="badge bg-danger">Sin Stock</span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted text-center mb-0">✓ Todos los productos tienen stock</p>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Columna Derecha: Vencimientos y Acciones Rápidas -->
+    <div class="col-lg-6">
+        <!-- Lotes Próximos a Vencer -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0"><i class="fas fa-calendar-times text-danger me-2"></i>Próximos a Vencer</h6>
+                <a href="@Url.Action("Alertas", "Lote")" class="btn btn-sm btn-outline-primary">Ver Todos</a>
+            </div>
+            <div class="card-body">
+                @if (Model.ContainsKey("LotesProximosVencer"))
+                {
+                    var lotesProximos = (IEnumerable<dynamic>)Model["LotesProximosVencer"];
+                    if (lotesProximos.Any())
+                    {
+                        <div class="list-group list-group-flush">
+                            @foreach (var item in lotesProximos)
+                            {
+                                var lote = item.lote;
+                                var nivelAlerta = item.nivelAlerta;
+                                var badgeClass = nivelAlerta == "CRITICA" ? "danger" : nivelAlerta == "ALTA" ? "warning" : "info";
+
+                                <div class="list-group-item px-0 border-0">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div class="flex-grow-1">
+                                            <div>@lote.NombreProducto</div>
+                                            <small class="text-muted">Lote: @lote.NumeroLote</small>
+                                        </div>
+                                        <div class="text-end">
+                                            <span class="badge bg-@badgeClass">@lote.DiasParaVencer días</span>
+                                            <div><small class="text-muted">Stock: @lote.CantidadActual</small></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted text-center mb-0">✓ No hay lotes próximos a vencer</p>
+                    }
+                }
+            </div>
+        </div>
+
+        <!-- Acciones Rápidas -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white">
+                <h6 class="mb-0"><i class="fas fa-bolt me-2"></i>Acciones Rápidas</h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-6">
+                        <a href="@Url.Action("Index", "Venta")" class="btn btn-primary w-100">
+                            <i class="fas fa-cash-register d-block mb-2 fa-2x"></i>
+                            <small>Nueva Venta</small>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="@Url.Action("Registrar", "Compra")" class="btn btn-success w-100">
+                            <i class="fas fa-truck d-block mb-2 fa-2x"></i>
+                            <small>Nueva Compra</small>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="@Url.Action("CrearProducto", "Almacen")" class="btn btn-info w-100">
+                            <i class="fas fa-plus-circle d-block mb-2 fa-2x"></i>
+                            <small>Nuevo Producto</small>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="@Url.Action("Ventas", "Reporte")" class="btn btn-warning w-100">
+                            <i class="fas fa-chart-bar d-block mb-2 fa-2x"></i>
+                            <small>Ver Reportes</small>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Actualizar reloj
+        setInterval(() => {
+            const now = new Date();
+            const horas = String(now.getHours()).padStart(2, '0');
+            const minutos = String(now.getMinutes()).padStart(2, '0');
+            const segundos = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('reloj').textContent = `${horas}:${minutos}:${segundos}`;
+        }, 1000);
+    </script>
+}

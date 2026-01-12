@@ -1,0 +1,576 @@
+﻿@model List<Capa.Dominio.Entidades.LoteConProducto>
+@{
+    ViewData["Title"] = "Control de Vencimientos";
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">
+            <i class="fas fa-calendar-times me-2 text-danger"></i>Control de Vencimientos
+        </h2>
+        <p class="text-muted mb-0">Productos próximos a vencer y vencidos</p>
+    </div>
+    <div>
+        <button class="btn btn-outline-primary" onclick="location.reload()">
+            <i class="fas fa-sync-alt me-2"></i>Actualizar
+        </button>
+        <a href="@Url.Action("Productos")" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Volver
+        </a>
+    </div>
+</div>
+
+<!-- Alertas por Nivel -->
+<div class="row g-3 mb-4">
+    @{
+        var lotesVencidos = Model.Where(l => l.DiasParaVencer < 0).ToList();
+        var lotesCriticos = Model.Where(l => l.DiasParaVencer >= 0 && l.DiasParaVencer <= 3).ToList();
+        var lotesProximos = Model.Where(l => l.DiasParaVencer > 3 && l.DiasParaVencer <= 7).ToList();
+        var lotesVigentes = Model.Where(l => l.DiasParaVencer > 7).ToList();
+    }
+
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm border-start border-danger border-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">VENCIDOS</small>
+                        <h3 class="mb-0 text-danger">@lotesVencidos.Count</h3>
+                        <small class="text-danger">⚠️ Acción inmediata</small>
+                    </div>
+                    <div class="rounded-circle bg-danger bg-opacity-10 p-3">
+                        <i class="fas fa-ban fa-2x text-danger"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm border-start border-warning border-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">CRÍTICO (0-3 días)</small>
+                        <h3 class="mb-0 text-warning">@lotesCriticos.Count</h3>
+                        <small class="text-warning">🔴 Alta prioridad</small>
+                    </div>
+                    <div class="rounded-circle bg-warning bg-opacity-10 p-3">
+                        <i class="fas fa-exclamation-triangle fa-2x text-warning"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm border-start border-info border-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">PRÓXIMOS (4-7 días)</small>
+                        <h3 class="mb-0 text-info">@lotesProximos.Count</h3>
+                        <small class="text-info">🟡 Media prioridad</small>
+                    </div>
+                    <div class="rounded-circle bg-info bg-opacity-10 p-3">
+                        <i class="fas fa-clock fa-2x text-info"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm border-start border-success border-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">VIGENTES (+7 días)</small>
+                        <h3 class="mb-0 text-success">@lotesVigentes.Count</h3>
+                        <small class="text-success">✅ Sin problemas</small>
+                    </div>
+                    <div class="rounded-circle bg-success bg-opacity-10 p-3">
+                        <i class="fas fa-check-circle fa-2x text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.Any())
+{
+    <!-- Tabs por Nivel de Alerta -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white">
+            <ul class="nav nav-tabs card-header-tabs" id="tabsVencimiento" role="tablist">
+                <li class="nav-item">
+                    <button class="nav-link active" id="tab-vencidos" data-bs-toggle="tab" data-bs-target="#content-vencidos" type="button">
+                        <i class="fas fa-ban me-2"></i>Vencidos (@lotesVencidos.Count)
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" id="tab-criticos" data-bs-toggle="tab" data-bs-target="#content-criticos" type="button">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Críticos (@lotesCriticos.Count)
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" id="tab-proximos" data-bs-toggle="tab" data-bs-target="#content-proximos" type="button">
+                        <i class="fas fa-clock me-2"></i>Próximos (@lotesProximos.Count)
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" id="tab-vigentes" data-bs-toggle="tab" data-bs-target="#content-vigentes" type="button">
+                        <i class="fas fa-check-circle me-2"></i>Vigentes (@lotesVigentes.Count)
+                    </button>
+                </li>
+            </ul>
+        </div>
+        <div class="card-body p-0">
+            <div class="tab-content" id="tabsVencimientoContent">
+
+                <!-- TAB: VENCIDOS -->
+                <div class="tab-pane fade show active" id="content-vencidos">
+                    @if (lotesVencidos.Any())
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-danger">
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th>Lote</th>
+                                        <th>Fecha Venc.</th>
+                                        <th class="text-center">Días Vencido</th>
+                                        <th class="text-center">Stock</th>
+                                        <th>Sugerencia</th>
+                                        <th class="text-center">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var lote in lotesVencidos.OrderBy(l => l.DiasParaVencer))
+                                    {
+                                        var diasVencido = Math.Abs(lote.DiasParaVencer);
+                                        <tr>
+                                            <td>
+                                                <strong>@lote.NombreProducto</strong><br>
+                                                <small class="text-muted">@lote.CodigoBarras</small><br>
+                                                <span class="badge bg-info">@lote.NombreCategoria</span>
+                                            </td>
+                                            <td>
+                                                <code>@lote.NumeroLote</code>
+                                            </td>
+                                            <td>
+                                                <strong class="text-danger">@lote.FechaVencimiento.ToString("dd/MM/yyyy")</strong>
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="badge bg-danger">@diasVencido días</span>
+                                            </td>
+                                            <td class="text-center">
+                                                <strong class="text-danger">@lote.CantidadActual.ToString("N2")</strong>
+                                            </td>
+                                            <td>
+                                                <span class="text-danger">
+                                                    <i class="fas fa-exclamation-circle me-1"></i>
+                                                    <strong>RETIRAR INMEDIATAMENTE</strong>
+                                                </span>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="btn-group btn-group-sm">
+                                                    <button class="btn btn-outline-info"
+                                                            onclick="verDetalleLote(@lote.IdLote)"
+                                                            title="Ver Detalle">
+                                                        <i class="fas fa-eye"></i>
+                                                    </button>
+                                                    <button class="btn btn-outline-danger"
+                                                            onclick="marcarVencido(@lote.IdLote, '@lote.NombreProducto')"
+                                                            title="Marcar como Vencido">
+                                                        <i class="fas fa-ban"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-center py-5">
+                            <i class="fas fa-check-circle fa-4x text-success mb-3"></i>
+                            <h5 class="text-success">¡Excelente!</h5>
+                            <p class="text-muted">No hay productos vencidos</p>
+                        </div>
+                    }
+                </div>
+
+                <!-- TAB: CRÍTICOS (0-3 días) -->
+                <div class="tab-pane fade" id="content-criticos">
+                    @if (lotesCriticos.Any())
+                    {
+                        <div class="alert alert-warning mx-3 mt-3">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            <strong>Acción urgente requerida:</strong> Estos productos vencen en los próximos 3 días. Se recomienda liquidar con descuento del 30-50%.
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-warning">
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th>Lote</th>
+                                        <th>Fecha Venc.</th>
+                                        <th class="text-center">Días Restantes</th>
+                                        <th class="text-center">Stock</th>
+                                        <th>Sugerencia</th>
+                                        <th class="text-center">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var lote in lotesCriticos.OrderBy(l => l.DiasParaVencer))
+                                    {
+                                        <tr>
+                                            <td>
+                                                <strong>@lote.NombreProducto</strong><br>
+                                                <small class="text-muted">@lote.CodigoBarras</small><br>
+                                                <span class="badge bg-info">@lote.NombreCategoria</span>
+                                            </td>
+                                            <td>
+                                                <code>@lote.NumeroLote</code>
+                                            </td>
+                                            <td>
+                                                <strong class="text-warning">@lote.FechaVencimiento.ToString("dd/MM/yyyy")</strong>
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="badge bg-warning">@lote.DiasParaVencer días</span>
+                                            </td>
+                                            <td class="text-center">
+                                                <strong>@lote.CantidadActual.ToString("N2")</strong>
+                                            </td>
+                                            <td>
+                                                <span class="text-warning">
+                                                    <i class="fas fa-percentage me-1"></i>
+                                                    <strong>Liquidar con 30-50% descuento</strong>
+                                                </span>
+                                            </td>
+                                            <td class="text-center">
+                                                <button class="btn btn-outline-info btn-sm"
+                                                        onclick="verDetalleLote(@lote.IdLote)"
+                                                        title="Ver Detalle">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-center py-5">
+                            <i class="fas fa-smile fa-4x text-success mb-3"></i>
+                            <h5>Todo bien por ahora</h5>
+                            <p class="text-muted">No hay productos en estado crítico</p>
+                        </div>
+                    }
+                </div>
+
+                <!-- TAB: PRÓXIMOS (4-7 días) -->
+                <div class="tab-pane fade" id="content-proximos">
+                    @if (lotesProximos.Any())
+                    {
+                        <div class="alert alert-info mx-3 mt-3">
+                            <i class="fas fa-info-circle me-2"></i>
+                            <strong>Recomendación:</strong> Estos productos vencen en 4-7 días. Se sugiere promocionarlos con descuento del 15-30%.
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-info">
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th>Lote</th>
+                                        <th>Fecha Venc.</th>
+                                        <th class="text-center">Días Restantes</th>
+                                        <th class="text-center">Stock</th>
+                                        <th>Sugerencia</th>
+                                        <th class="text-center">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var lote in lotesProximos.OrderBy(l => l.DiasParaVencer))
+                                    {
+                                        <tr>
+                                            <td>
+                                                <strong>@lote.NombreProducto</strong><br>
+                                                <small class="text-muted">@lote.CodigoBarras</small><br>
+                                                <span class="badge bg-info">@lote.NombreCategoria</span>
+                                            </td>
+                                            <td>
+                                                <code>@lote.NumeroLote</code>
+                                            </td>
+                                            <td>
+                                                @lote.FechaVencimiento.ToString("dd/MM/yyyy")
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="badge bg-info">@lote.DiasParaVencer días</span>
+                                            </td>
+                                            <td class="text-center">
+                                                <strong>@lote.CantidadActual.ToString("N2")</strong>
+                                            </td>
+                                            <td>
+                                                <span class="text-info">
+                                                    <i class="fas fa-tag me-1"></i>
+                                                    Promocionar con 15-30% descuento
+                                                </span>
+                                            </td>
+                                            <td class="text-center">
+                                                <button class="btn btn-outline-info btn-sm"
+                                                        onclick="verDetalleLote(@lote.IdLote)"
+                                                        title="Ver Detalle">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-center py-5">
+                            <i class="fas fa-thumbs-up fa-4x text-success mb-3"></i>
+                            <h5>Situación estable</h5>
+                            <p class="text-muted">No hay productos próximos a vencer en los próximos 7 días</p>
+                        </div>
+                    }
+                </div>
+
+                <!-- TAB: VIGENTES (+7 días) -->
+                <div class="tab-pane fade" id="content-vigentes">
+                    @if (lotesVigentes.Any())
+                    {
+                        <div class="alert alert-success mx-3 mt-3">
+                            <i class="fas fa-check-circle me-2"></i>
+                            <strong>Estado óptimo:</strong> Estos productos tienen más de 7 días antes de vencer.
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-success">
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th>Lote</th>
+                                        <th>Fecha Venc.</th>
+                                        <th class="text-center">Días Restantes</th>
+                                        <th class="text-center">Stock</th>
+                                        <th class="text-center">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var lote in lotesVigentes.OrderBy(l => l.DiasParaVencer).Take(20))
+                                    {
+                                        <tr>
+                                            <td>
+                                                <strong>@lote.NombreProducto</strong><br>
+                                                <small class="text-muted">@lote.CodigoBarras</small><br>
+                                                <span class="badge bg-info">@lote.NombreCategoria</span>
+                                            </td>
+                                            <td>
+                                                <code>@lote.NumeroLote</code>
+                                            </td>
+                                            <td>
+                                                @lote.FechaVencimiento.ToString("dd/MM/yyyy")
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="badge bg-success">@lote.DiasParaVencer días</span>
+                                            </td>
+                                            <td class="text-center">
+                                                <strong>@lote.CantidadActual.ToString("N2")</strong>
+                                            </td>
+                                            <td class="text-center">
+                                                <button class="btn btn-outline-info btn-sm"
+                                                        onclick="verDetalleLote(@lote.IdLote)"
+                                                        title="Ver Detalle">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        @if (lotesVigentes.Count > 20)
+                        {
+                            <div class="text-center p-3 bg-light">
+                                <small class="text-muted">
+                                    Mostrando 20 de @lotesVigentes.Count productos vigentes
+                                </small>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="text-center py-5">
+                            <i class="fas fa-box-open fa-4x text-muted mb-3"></i>
+                            <h5 class="text-muted">Sin productos vigentes</h5>
+                            <p class="text-muted">No hay productos con más de 7 días de vigencia</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <!-- Estado Vacío -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-5">
+            <i class="fas fa-calendar-check fa-5x text-success mb-4"></i>
+            <h4 class="text-success">¡Perfecto!</h4>
+            <h5>No hay productos con control de vencimiento</h5>
+            <p class="text-muted">
+                Los productos con fecha de vencimiento aparecerán aquí cuando los registre mediante compras.
+            </p>
+            <a href="@Url.Action("Registrar", "Compra")" class="btn btn-primary mt-3">
+                <i class="fas fa-truck me-2"></i>Registrar Compra
+            </a>
+        </div>
+    </div>
+}
+
+<!-- Modal: Detalle del Lote -->
+<div class="modal fade" id="modalDetalleLote" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-info-circle me-2"></i>Detalle del Lote
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detalleContent">
+                <div class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function verDetalleLote(idLote) {
+            const modal = new bootstrap.Modal(document.getElementById('modalDetalleLote'));
+            modal.show();
+
+            // Cargar detalle del lote
+            fetch(`/Lote/Detalle/${idLote}`)
+                .then(response => response.text())
+                .then(html => {
+                    document.getElementById('detalleContent').innerHTML = html;
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    document.getElementById('detalleContent').innerHTML = `
+                        <div class="alert alert-danger">
+                            <i class="fas fa-exclamation-circle me-2"></i>
+                            Error al cargar el detalle del lote
+                        </div>
+                    `;
+                });
+        }
+
+        function marcarVencido(idLote, nombreProducto) {
+            if (confirm(`¿Está seguro de marcar el lote de "${nombreProducto}" como VENCIDO?\n\nEsto impedirá su venta.`)) {
+                fetch('/Lote/MarcarVencido', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ idLote: idLote })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showNotification('success', data.mensaje);
+                        setTimeout(() => location.reload(), 1500);
+                    } else {
+                        showNotification('error', data.mensaje);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showNotification('error', 'Error al marcar lote como vencido');
+                });
+            }
+        }
+
+        function showNotification(type, message) {
+            const colors = {
+                success: '#10b981',
+                error: '#ef4444',
+                warning: '#f59e0b',
+                info: '#3b82f6'
+            };
+
+            const toast = document.createElement('div');
+            toast.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: ${colors[type]};
+                color: white;
+                padding: 1rem 1.5rem;
+                border-radius: 0.5rem;
+                box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+                z-index: 9999;
+                animation: slideIn 0.3s ease;
+            `;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+}
+
+@section Styles {
+    <style>
+        @@keyframes slideIn {
+            from
+
+        {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
+
+        }
+
+        @@keyframes slideOut {
+            from
+
+        {
+            transform: translateX(0);
+            opacity: 1;
+        }
+
+        to {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+
+        }
+    </style>
+}

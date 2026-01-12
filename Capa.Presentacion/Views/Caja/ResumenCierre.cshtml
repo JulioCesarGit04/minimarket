@@ -1,0 +1,61 @@
+﻿@model Capa.Dominio.Entidades.CierreCaja
+@{
+    ViewData["Title"] = "Resumen de Cierre";
+}
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow">
+                <div class="card-header bg-success text-white text-center">
+                    <i class="fas fa-check-circle fa-3x mb-2"></i>
+                    <h4 class="mb-0">Cierre de Caja Completado</h4>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <small class="text-muted d-block">Monto Inicial</small>
+                                    <h4 class="mb-0">S/ @Model.MontoInicial.ToString("F2")</h4>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <small class="text-muted d-block">Total Ventas</small>
+                                    <h4 class="mb-0 text-info">S/ @Model.TotalVentas.ToString("F2")</h4>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <small class="text-muted d-block">Ganancia Total</small>
+                                    <h4 class="mb-0 text-success">S/ @Model.GananciaTotal.ToString("F2")</h4>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card bg-primary text-white">
+                                <div class="card-body text-center">
+                                    <small class="d-block opacity-75">Monto Final</small>
+                                    <h3 class="mb-0 fw-bold">S/ @Model.MontoFinal.ToString("F2")</h3>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer bg-light text-center">
+                    <a href="@Url.Action("Index", "Home")" class="btn btn-primary">
+                        <i class="fas fa-home me-2"></i>Ir al Dashboard
+                    </a>
+                    <button onclick="window.print()" class="btn btn-secondary">
+                        <i class="fas fa-print me-2"></i>Imprimir
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,423 @@
+﻿@* @model List<Capa.Dominio.Entidades.Lote>
+
+@{
+    ViewData["Title"] = "Gestión de Lotes";
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">
+            <i class="fas fa-layer-group me-2"></i>Gestión de Lotes
+        </h2>
+        <p class="text-muted mb-0">Administre los lotes de productos en inventario</p>
+    </div>
+    <div>
+        <button class="btn btn-outline-primary" onclick="actualizarLotes()" title="Actualizar">
+            <i class="fas fa-sync-alt me-2"></i>Actualizar
+        </button>
+        <a href="@Url.Action("Alertas", "Lote")" class="btn btn-warning">
+            <i class="fas fa-bell me-2"></i>Ver Alertas
+        </a>
+    </div>
+</div>
+
+<!-- Filtros -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form id="formFiltros" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label small">Estado del Lote</label>
+                <select class="form-select" id="filtroEstado">
+                    <option value="">Todos los estados</option>
+                    <option value="ACTIVO">Activo</option>
+                    <option value="VENCIDO">Vencido</option>
+                    <option value="AGOTADO">Agotado</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small">Producto</label>
+                <select class="form-select" id="filtroProducto">
+                    <option value="">Todos los productos</option>
+                    <!-- Se llenará dinámicamente -->
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small">Mostrar</label>
+                <div class="d-flex gap-2">
+                    <select class="form-select" id="filtroMostrar">
+                        <option value="50">50 registros</option>
+                        <option value="100">100 registros</option>
+                        <option value="200">200 registros</option>
+                        <option value="500">500 registros</option>
+                    </select>
+                    <button type="button" class="btn btn-primary" onclick="aplicarFiltros()">
+                        <i class="fas fa-filter"></i>
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Tabla de Lotes -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+            <i class="fas fa-list me-2"></i>Todos los Lotes
+        </h5>
+        <div>
+            <span class="badge bg-info" id="contadorLotes">@Model.Count lotes</span>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Lote</th>
+                            <th>Producto</th>
+                            <th class="text-center">Cantidad</th>
+                            <th>Vencimiento</th>
+                            <th class="text-center">Días Restantes</th>
+                            <th class="text-center">Estado</th>
+                            <th class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var lote in Model)
+                        {
+                            var diasRestantes = (lote.FechaVencimiento - DateTime.Now).Days;
+                            var estadoBadgeClass = "success";
+                            var estadoTexto = "Activo";
+
+                            if (lote.CantidadActual <= 0)
+                            {
+                                estadoBadgeClass = "secondary";
+                                estadoTexto = "Agotado";
+                            }
+                            else if (lote.FechaVencimiento <= DateTime.Now)
+                            {
+                                estadoBadgeClass = "danger";
+                                estadoTexto = "Vencido";
+                            }
+                            else if (diasRestantes <= 7)
+                            {
+                                estadoBadgeClass = "warning";
+                                estadoTexto = "Próximo";
+                            }
+
+                            <tr>
+                                <td>
+                                    <div class="fw-bold">@lote.NumeroLote</div>
+                                    <small class="text-muted">ID: @lote.IdLote</small>
+                                </td>
+                                <td>
+                                    <div>@lote.NombreProducto</div>
+                                    <small class="text-muted">@lote.CodigoBarras</small>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-primary">@lote.CantidadActual.ToString("N2") @lote.UnidadMedida</span>
+                                </td>
+                                <td>
+                                    @lote.FechaVencimiento.ToString("dd/MM/yyyy")
+                                    <br>
+                                    <small class="text-muted">Creado: @lote.FechaCreacion.ToString("dd/MM/yy")</small>
+                                </td>
+                                <td class="text-center">
+                                    @if (diasRestantes < 0)
+                                    {
+                                        <span class="badge bg-danger">Vencido</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-@(diasRestantes <= 3 ? "danger" : diasRestantes <= 7 ? "warning" : "success")">
+                                            @diasRestantes días
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-@estadoBadgeClass">@estadoTexto</span>
+                                </td>
+                                <td class="text-center">
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-primary"
+                                                onclick="verDetalle(@lote.IdLote)"
+                                                title="Ver Detalle">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <button class="btn btn-outline-warning"
+                                                onclick="reducirLote(@lote.IdLote, '@lote.NombreProducto')"
+                                                title="Reducir Stock"
+                                                @(lote.CantidadActual <= 0 ? "disabled" : "")>
+                                            <i class="fas fa-minus-circle"></i>
+                                        </button>
+                                        <button class="btn btn-outline-danger"
+                                                onclick="marcarVencido(@lote.IdLote, '@lote.NombreProducto')"
+                                                title="Marcar como Vencido"
+                                                @(lote.FechaVencimiento > DateTime.Now ? "disabled" : "")>
+                                            <i class="fas fa-calendar-times"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5">
+                <i class="fas fa-boxes fa-4x text-muted mb-3"></i>
+                <h5 class="text-muted">No hay lotes registrados</h5>
+                <p class="text-muted">Los lotes se crean automáticamente al registrar compras</p>
+            </div>
+        }
+    </div>
+
+    <!-- Pie con estadísticas -->
+    <div class="card-footer bg-white">
+        <div class="row">
+            <div class="col-md-4">
+                <small class="text-muted">Lotes activos:</small>
+                <strong id="lotesActivos">@Model.Count(l => l.CantidadActual > 0 && l.FechaVencimiento > DateTime.Now)</strong>
+            </div>
+            <div class="col-md-4">
+                <small class="text-muted">Próximos a vencer (≤7 días):</small>
+                <strong class="text-warning" id="lotesProximos">@Model.Count(l => l.CantidadActual > 0 && (l.FechaVencimiento - DateTime.Now).Days <= 7 && (l.FechaVencimiento - DateTime.Now).Days > 0)</strong>
+            </div>
+            <div class="col-md-4">
+                <small class="text-muted">Vencidos con stock:</small>
+                <strong class="text-danger" id="lotesVencidos">@Model.Count(l => l.CantidadActual > 0 && l.FechaVencimiento <= DateTime.Now)</strong>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Reducir Lote -->
+<div class="modal fade" id="modalReducirLote" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-minus-circle me-2"></i>Reducir Stock del Lote
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formReducirLote">
+                <div class="modal-body">
+                    <input type="hidden" id="loteIdReducir">
+                    <div class="mb-3">
+                        <label class="form-label">Producto</label>
+                        <input type="text" class="form-control" id="productoNombreReducir" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Cantidad a Reducir *</label>
+                        <input type="number" class="form-control" id="cantidadReducir"
+                               step="0.01" min="0.01" required>
+                        <div class="form-text">Ingrese la cantidad que desea reducir</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Motivo *</label>
+                        <select class="form-select" id="motivoReducir" required>
+                            <option value="">Seleccionar motivo</option>
+                            <option value="MERMA">Merma/Pérdida</option>
+                            <option value="DONACION">Donación</option>
+                            <option value="PRUEBA">Prueba/Calidad</option>
+                            <option value="DANADO">Producto Dañado</option>
+                            <option value="OTRO">Otro</option>
+                        </select>
+                    </div>
+                    <div class="mb-3" id="divObservaciones" style="display: none;">
+                        <label class="form-label">Observaciones</label>
+                        <textarea class="form-control" id="observacionesReducir" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger">Reducir Stock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Variables globales
+        let lotesOriginales = @Html.Raw(Json.Serialize(Model));
+
+        // Inicialización
+        document.addEventListener('DOMContentLoaded', function() {
+            cargarProductosFiltro();
+            actualizarContadores();
+        });
+
+        // Cargar productos en filtro
+        function cargarProductosFiltro() {
+            fetch('/Almacen/BuscarProductos?termino=')
+                .then(response => response.json())
+                .then(productos => {
+                    const select = document.getElementById('filtroProducto');
+                    productos.forEach(p => {
+                        const option = document.createElement('option');
+                        option.value = p.idProducto;
+                        option.textContent = `${p.codigoBarras} - ${p.nombreProducto}`;
+                        select.appendChild(option);
+                    });
+                })
+                .catch(error => console.error('Error:', error));
+        }
+
+        // Aplicar filtros
+        function aplicarFiltros() {
+            const estado = document.getElementById('filtroEstado').value;
+            const productoId = document.getElementById('filtroProducto').value;
+
+            // Aquí implementarías filtrado AJAX o filtrado en cliente
+            // Por ahora solo mostramos mensaje
+            mostrarMensaje('info', 'Filtros aplicados (implementar lógica AJAX)');
+        }
+
+        // Ver detalle del lote
+        function verDetalle(idLote) {
+            window.location.href = `/Lote/Detalle/${idLote}`;
+        }
+
+        // Reducir lote
+        function reducirLote(idLote, nombreProducto) {
+            document.getElementById('loteIdReducir').value = idLote;
+            document.getElementById('productoNombreReducir').value = nombreProducto;
+
+            const modal = new bootstrap.Modal(document.getElementById('modalReducirLote'));
+            modal.show();
+        }
+
+        // Marcar como vencido
+        function marcarVencido(idLote, nombreProducto) {
+            if (!confirm(`¿Marcar el lote de "${nombreProducto}" como vencido?`)) return;
+
+            fetch('/Lote/MarcarVencido', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ idLote: idLote })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    mostrarMensaje('success', data.mensaje);
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    mostrarMensaje('error', data.mensaje);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                mostrarMensaje('error', 'Error al marcar como vencido');
+            });
+        }
+
+        // Formulario reducir lote
+        document.getElementById('formReducirLote').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const idLote = document.getElementById('loteIdReducir').value;
+            const cantidad = document.getElementById('cantidadReducir').value;
+            const motivo = document.getElementById('motivoReducir').value;
+            const observaciones = document.getElementById('observacionesReducir').value;
+
+            if (!cantidad || cantidad <= 0) {
+                mostrarMensaje('error', 'Ingrese una cantidad válida');
+                return;
+            }
+
+            if (!motivo) {
+                mostrarMensaje('error', 'Seleccione un motivo');
+                return;
+            }
+
+            fetch('/Lote/ReducirLote', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    idLote: idLote,
+                    cantidad: cantidad,
+                    motivo: motivo,
+                    observaciones: observaciones
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    mostrarMensaje('success', data.mensaje);
+                    bootstrap.Modal.getInstance(document.getElementById('modalReducirLote')).hide();
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    mostrarMensaje('error', data.mensaje);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                mostrarMensaje('error', 'Error al reducir lote');
+            });
+        });
+
+        // Mostrar/Ocultar observaciones según motivo
+        document.getElementById('motivoReducir').addEventListener('change', function() {
+            const divObs = document.getElementById('divObservaciones');
+            divObs.style.display = this.value === 'OTRO' ? 'block' : 'none';
+        });
+
+        // Actualizar lotes
+        function actualizarLotes() {
+            mostrarMensaje('info', 'Actualizando...', 1000);
+            location.reload();
+        }
+
+        // Actualizar contadores
+        function actualizarContadores() {
+            // Los contadores ya se calcularon en el servidor
+            // Esta función es para actualización dinámica si se implementa AJAX
+        }
+
+        // Función para mostrar mensajes
+        function mostrarMensaje(tipo, mensaje, duracion = 3000) {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${tipo} alert-dismissible fade show position-fixed`;
+            alertDiv.style.cssText = `
+                top: 20px;
+                right: 20px;
+                z-index: 9999;
+                min-width: 300px;
+            `;
+            alertDiv.innerHTML = `
+                <strong>${tipo === 'success' ? '✓' : tipo === 'error' ? '✗' : 'ℹ'}</strong>
+                ${mensaje}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            document.body.appendChild(alertDiv);
+
+            setTimeout(() => {
+                alertDiv.remove();
+            }, duracion);
+        }
+
+        // Atajos de teclado
+        document.addEventListener('keydown', function(e) {
+            // F5: Actualizar
+            if (e.key === 'F5') {
+                e.preventDefault();
+                actualizarLotes();
+            }
+            // Ctrl+F: Enfocar filtros
+            if (e.ctrlKey && e.key === 'f') {
+                e.preventDefault();
+                document.getElementById('filtroEstado').focus();
+            }
+        });
+    </script>
+} *@

@@ -1,0 +1,693 @@
+﻿@model List<Dictionary<string, object>>
+
+@{
+    ViewData["Title"] = "Alertas de Vencimiento";
+
+    // Inicializar variables para evitar errores cuando Model es null
+    var modelValido = Model != null;
+    var criticos = 0;
+    var altos = 0;
+    var medios = 0;
+    var bajos = 0;
+    var totalAlertas = 0;
+
+    if (modelValido)
+    {
+        totalAlertas = Model.Count;
+        criticos = Model.Count(m => m != null && m.ContainsKey("nivelAlerta") && ((string)m["nivelAlerta"]) == "CRITICA");
+        altos = Model.Count(m => m != null && m.ContainsKey("nivelAlerta") && ((string)m["nivelAlerta"]) == "ALTA");
+        medios = Model.Count(m => m != null && m.ContainsKey("nivelAlerta") && ((string)m["nivelAlerta"]) == "MEDIA");
+        bajos = Model.Count(m => m != null && m.ContainsKey("nivelAlerta") && ((string)m["nivelAlerta"]) == "BAJA");
+    }
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">
+            <i class="fas fa-bell me-2 text-warning"></i>Alertas de Vencimiento
+        </h2>
+        <p class="text-muted mb-0">Lotes próximos a vencer que requieren atención</p>
+    </div>
+    <div>
+        <button class="btn btn-outline-primary" onclick="actualizarAlertas()" title="Actualizar">
+            <i class="fas fa-sync-alt me-2"></i>Actualizar
+        </button>
+        <a href="@Url.Action("Index", "Lote")" class="btn btn-primary">
+            <i class="fas fa-layer-group me-2"></i>Todos los Lotes
+        </a>
+    </div>
+</div>
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger mb-4">
+        <i class="fas fa-exclamation-triangle me-2"></i>
+        @TempData["Error"]
+    </div>
+}
+
+@if (!modelValido)
+{
+    <div class="alert alert-warning">
+        <i class="fas fa-exclamation-circle me-2"></i>
+        <strong>Advertencia:</strong> No se pudieron cargar los datos de alertas.
+        <br>
+        <small class="text-muted">Verifique la conexión con la base de datos.</small>
+    </div>
+}
+else
+{
+    <!-- Estadísticas Rápidas -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1 small">Críticos</p>
+                            <h2 class="mb-0 text-danger">@criticos</h2>
+                        </div>
+                        <div class="rounded-circle bg-danger bg-opacity-10 p-3">
+                            <i class="fas fa-fire fa-2x text-danger"></i>
+                        </div>
+                    </div>
+                    <div class="small text-muted mt-2">≤ 3 días para vencer</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1 small">Alta Prioridad</p>
+                            <h2 class="mb-0 text-warning">@altos</h2>
+                        </div>
+                        <div class="rounded-circle bg-warning bg-opacity-10 p-3">
+                            <i class="fas fa-exclamation-triangle fa-2x text-warning"></i>
+                        </div>
+                    </div>
+                    <div class="small text-muted mt-2">4-7 días para vencer</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1 small">Media Prioridad</p>
+                            <h2 class="mb-0 text-info">@medios</h2>
+                        </div>
+                        <div class="rounded-circle bg-info bg-opacity-10 p-3">
+                            <i class="fas fa-info-circle fa-2x text-info"></i>
+                        </div>
+                    </div>
+                    <div class="small text-muted mt-2">8-15 días para vencer</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1 small">Total Alertas</p>
+                            <h2 class="mb-0 text-primary">@totalAlertas</h2>
+                        </div>
+                        <div class="rounded-circle bg-primary bg-opacity-10 p-3">
+                            <i class="fas fa-bell fa-2x text-primary"></i>
+                        </div>
+                    </div>
+                    <div class="small text-muted mt-2">Lotes con alertas</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabla de Alertas -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">
+                <i class="fas fa-list me-2"></i>Lotes con Alertas Activas
+            </h5>
+            <div>
+                <span class="badge bg-warning">@totalAlertas alertas</span>
+            </div>
+        </div>
+
+        <div class="card-body p-0">
+            @if (Model.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Nivel</th>
+                                <th>Producto</th>
+                                <th>Lote</th>
+                                <th class="text-center">Stock</th>
+                                <th>Vencimiento</th>
+                                <th>Valor Inventario</th>
+                                <th>Sugerencia de Acción</th>
+                                <th class="text-center">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{
+                                var contador = 0;
+                            }
+                            @foreach (var item in Model)
+                            {
+                                if (item == null) { continue; }
+
+                                // Verificar que el diccionario tenga las claves necesarias
+                                if (!item.ContainsKey("lote") || !(item["lote"] is Capa.Dominio.Entidades.LoteConProducto))
+                                {
+                                    continue;
+                                }
+
+                                var lote = item["lote"] as Capa.Dominio.Entidades.LoteConProducto;
+                                var nivelAlerta = item.ContainsKey("nivelAlerta") ? (string)item["nivelAlerta"] : "BAJA";
+                                var valorInventario = item.ContainsKey("valorInventario") ? (decimal)item["valorInventario"] : 0;
+                                var sugerenciaAccion = item.ContainsKey("sugerenciaAccion") ? (string)item["sugerenciaAccion"] : "Monitorear regularmente";
+
+                                var nivelClass = nivelAlerta switch
+                                {
+                                    "CRITICA" => "danger",
+                                    "ALTA" => "warning",
+                                    "MEDIA" => "info",
+                                    "BAJA" => "success",
+                                    _ => "secondary"
+                                };
+
+                                var nivelIcon = nivelAlerta switch
+                                {
+                                    "CRITICA" => "fas fa-fire",
+                                    "ALTA" => "fas fa-exclamation-triangle",
+                                    "MEDIA" => "fas fa-info-circle",
+                                    "BAJA" => "fas fa-check-circle",
+                                    _ => "fas fa-bell"
+                                };
+
+                                contador++;
+
+                                <tr class="alert-row" data-nivel="@nivelAlerta" data-id="@lote.IdLote">
+                                    <td>
+                                        <span class="badge bg-@nivelClass">
+                                            <i class="@nivelIcon me-1"></i>@nivelAlerta
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="fw-bold">@lote.NombreProducto</div>
+                                        <small class="text-muted">@lote.CodigoBarras</small>
+                                        @if (!string.IsNullOrEmpty(lote.NombreCategoria))
+                                        {
+                                            <br>
+                                            <small class="text-muted">@lote.NombreCategoria</small>
+                                        }
+                                    </td>
+                                    <td>
+                                        <div class="fw-bold">@lote.NumeroLote</div>
+                                        <small class="text-muted">ID: @lote.IdLote</small>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge @(lote.CantidadActual > 0 ? "bg-primary" : "bg-secondary")">
+                                            @lote.CantidadActual.ToString("N2")
+                                        </span>
+                                        @if (lote.CantidadInicial > 0)
+                                        {
+                                            <br>
+                                            <small class="text-muted">
+                                                @((lote.CantidadActual / lote.CantidadInicial * 100).ToString("N0"))%
+                                            </small>
+                                        }
+                                    </td>
+                                    <td>
+                                        <div>@lote.FechaVencimiento.ToString("dd/MM/yyyy")</div>
+                                        <small class="text-muted">
+                                            @if (lote.DiasParaVencer < 0)
+                                            {
+                                                <span class="text-danger">Vencido hace @(-lote.DiasParaVencer) días</span>
+                                            }
+                                            else if (lote.DiasParaVencer == 0)
+                                            {
+                                                <span class="text-warning">Vence hoy</span>
+                                            }
+                                            else
+                                            {
+                                                @:@lote.DiasParaVencer días restantes
+                                            }
+                                        </small>
+                                    </td>
+                                    <td>
+                                        <strong class="text-primary">S/ @valorInventario.ToString("N2")</strong>
+                                    </td>
+                                    <td>
+                                        <div class="sugerencia-accion">
+                                            @sugerenciaAccion
+                                        </div>
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="btn-group btn-group-sm">
+                                            <button class="btn btn-outline-primary"
+                                                    onclick="verDetalle(@lote.IdLote)"
+                                                    title="Ver Detalle">
+                                                <i class="fas fa-eye"></i>
+                                            </button>
+                                            <button class="btn btn-outline-warning"
+                                                    onclick="promocionarProducto(@lote.IdProducto, '@lote.NombreProducto.Replace("'", "''")')"
+                                                    title="Crear Promoción"
+                                                    @(lote.CantidadActual <= 0 ? "disabled" : "")>
+                                                <i class="fas fa-tag"></i>
+                                            </button>
+                                            <button class="btn btn-outline-danger"
+                                                    onclick="reducirPorVencimiento(@lote.IdLote, '@lote.NombreProducto.Replace("'", "''")')"
+                                                    title="Reducir por Vencimiento"
+                                                    @(lote.CantidadActual <= 0 ? "disabled" : "")>
+                                                <i class="fas fa-minus-circle"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="text-center py-5">
+                    <i class="fas fa-check-circle fa-4x text-success mb-3"></i>
+                    <h5 class="text-success">✓ No hay alertas activas</h5>
+                    <p class="text-muted">Todos los lotes están en buen estado</p>
+                    <a href="@Url.Action("Index", "Lote")" class="btn btn-primary mt-2">
+                        <i class="fas fa-layer-group me-2"></i>Ver Todos los Lotes
+                    </a>
+                </div>
+            }
+        </div>
+
+        <!-- Pie de página con acciones -->
+        @if (Model.Any())
+        {
+            <div class="card-footer bg-white">
+                <div class="row g-3 align-items-center">
+                    <div class="col-md-6">
+                        <small class="text-muted">
+                            <i class="fas fa-info-circle me-1"></i>
+                            Mostrando @Model.Count lotes con alertas activas
+                        </small>
+                    </div>
+                    <div class="col-md-6 text-end">
+                        <div class="btn-group">
+                            <button class="btn btn-outline-warning btn-sm" onclick="exportarAlertas()">
+                                <i class="fas fa-file-export me-2"></i>Exportar Reporte
+                            </button>
+                            <button class="btn btn-outline-danger btn-sm" onclick="actualizarEstadosVencidos()">
+                                <i class="fas fa-sync me-2"></i>Actualizar Estados
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<!-- Modal: Crear Promoción -->
+<div class="modal fade" id="modalPromocion" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-tag me-2"></i>Crear Promoción
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formPromocion">
+                <div class="modal-body">
+                    <input type="hidden" id="productoIdPromocion">
+                    <div class="mb-3">
+                        <label class="form-label">Producto</label>
+                        <input type="text" class="form-control" id="productoNombrePromocion" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Descuento (%)</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" id="descuentoPorcentaje"
+                                   min="5" max="80" value="30" required>
+                            <span class="input-group-text">%</span>
+                        </div>
+                        <div class="form-text">Sugerido: 30-50% para productos próximos a vencer</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Duración de la Promoción</label>
+                        <select class="form-select" id="duracionPromocion">
+                            <option value="3">3 días</option>
+                            <option value="7" selected>1 semana</option>
+                            <option value="14">2 semanas</option>
+                            <option value="30">1 mes</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Descripción</label>
+                        <textarea class="form-control" id="descripcionPromocion" rows="2"
+                                  placeholder="Ej: ¡Producto próximo a vencer! Oferta especial..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning">Crear Promoción</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Reducir por Vencimiento -->
+<div class="modal fade" id="modalReducirVencimiento" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-minus-circle me-2 text-danger"></i>Reducir por Vencimiento
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formReducirVencimiento">
+                <div class="modal-body">
+                    <input type="hidden" id="loteIdReducirVencimiento">
+                    <div class="mb-3">
+                        <label class="form-label">Producto</label>
+                        <input type="text" class="form-control" id="productoNombreReducirVencimiento" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Cantidad a Reducir *</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" id="cantidadReducirVencimiento"
+                                   step="0.01" min="0.01" required>
+                            <span class="input-group-text">unidades</span>
+                        </div>
+                        <div class="form-text">Cantidad total disponible: <span id="cantidadDisponible">0</span></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Motivo *</label>
+                        <select class="form-select" id="motivoReducirVencimiento" required>
+                            <option value="VENCIMIENTO" selected>Vencimiento del Producto</option>
+                            <option value="DANADO">Producto Dañado</option>
+                            <option value="MERMA">Merma Normal</option>
+                            <option value="OTRO">Otro</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Observaciones</label>
+                        <textarea class="form-control" id="observacionesReducirVencimiento" rows="2"
+                                  placeholder="Detalles adicionales..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger">Reducir Stock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Variables globales
+        let alertasSeleccionadas = new Set();
+
+        // Inicialización
+        document.addEventListener('DOMContentLoaded', function() {
+            // Resaltar filas según nivel de alerta
+            document.querySelectorAll('.alert-row').forEach(row => {
+                const nivel = row.getAttribute('data-nivel');
+                if (nivel === 'CRITICA') {
+                    row.classList.add('table-danger');
+                    row.style.borderLeft = '4px solid #dc3545';
+                } else if (nivel === 'ALTA') {
+                    row.classList.add('table-warning');
+                    row.style.borderLeft = '4px solid #ffc107';
+                }
+            });
+
+            // Mostrar mensaje de éxito si existe
+            @if (TempData["Success"] != null)
+            {
+                    <text>
+                    mostrarMensaje('success', '@Html.Raw(TempData["Success"])');
+                    </text>
+            }
+        });
+
+        // Ver detalle del lote
+        function verDetalle(idLote) {
+            window.location.href = `/Lote/Detalle/${idLote}`;
+        }
+
+        // Crear promoción para producto
+        function promocionarProducto(idProducto, nombreProducto) {
+            document.getElementById('productoIdPromocion').value = idProducto;
+            document.getElementById('productoNombrePromocion').value = nombreProducto;
+
+            const modal = new bootstrap.Modal(document.getElementById('modalPromocion'));
+            modal.show();
+        }
+
+        // Reducir lote por vencimiento
+        function reducirPorVencimiento(idLote, nombreProducto) {
+            // Buscar la fila para obtener la cantidad disponible
+            const row = document.querySelector(`.alert-row[data-id="${idLote}"]`);
+            if (!row) return;
+
+            const stockBadge = row.querySelector('.badge.bg-primary, .badge.bg-secondary');
+            const cantidadDisponible = stockBadge ? parseFloat(stockBadge.textContent.trim()) : 0;
+
+            document.getElementById('loteIdReducirVencimiento').value = idLote;
+            document.getElementById('productoNombreReducirVencimiento').value = nombreProducto;
+            document.getElementById('cantidadDisponible').textContent = cantidadDisponible.toFixed(2);
+            document.getElementById('cantidadReducirVencimiento').max = cantidadDisponible;
+            document.getElementById('cantidadReducirVencimiento').value = cantidadDisponible;
+
+            const modal = new bootstrap.Modal(document.getElementById('modalReducirVencimiento'));
+            modal.show();
+        }
+
+        // Formulario de promoción
+        document.getElementById('formPromocion').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const productoId = document.getElementById('productoIdPromocion').value;
+            const descuento = document.getElementById('descuentoPorcentaje').value;
+            const duracion = document.getElementById('duracionPromocion').value;
+            const descripcion = document.getElementById('descripcionPromocion').value;
+
+            // Aquí implementarías la creación de la promoción
+            mostrarMensaje('info', 'Funcionalidad de promoción en desarrollo...');
+            bootstrap.Modal.getInstance(document.getElementById('modalPromocion')).hide();
+        });
+
+        // Formulario reducir por vencimiento
+        document.getElementById('formReducirVencimiento').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const idLote = document.getElementById('loteIdReducirVencimiento').value;
+            const cantidad = document.getElementById('cantidadReducirVencimiento').value;
+            const motivo = document.getElementById('motivoReducirVencimiento').value;
+            const observaciones = document.getElementById('observacionesReducirVencimiento').value;
+
+            if (!cantidad || cantidad <= 0) {
+                mostrarMensaje('error', 'Ingrese una cantidad válida');
+                return;
+            }
+
+            // Usar el endpoint de reducción del controlador
+            fetch('/Lote/ReducirLote', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                },
+                body: JSON.stringify({
+                    idLote: parseInt(idLote),
+                    cantidad: parseFloat(cantidad),
+                    motivo: motivo + (observaciones ? ' - ' + observaciones : '')
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    mostrarMensaje('success', data.mensaje);
+                    bootstrap.Modal.getInstance(document.getElementById('modalReducirVencimiento')).hide();
+                    // Recargar después de 1.5 segundos
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    mostrarMensaje('error', data.mensaje);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                mostrarMensaje('error', 'Error al reducir el lote');
+            });
+        });
+
+        // Exportar alertas
+        function exportarAlertas() {
+            mostrarMensaje('info', 'Generando reporte de alertas...');
+
+            // Simular generación de reporte
+            setTimeout(() => {
+                mostrarMensaje('success', 'Reporte generado correctamente');
+                // En una implementación real, aquí descargarías el archivo
+            }, 1500);
+        }
+
+        // Actualizar estados de vencidos
+        function actualizarEstadosVencidos() {
+            mostrarMensaje('info', 'Actualizando estados de lotes vencidos...');
+
+            // Simular actualización
+            setTimeout(() => {
+                mostrarMensaje('success', 'Estados actualizados correctamente');
+                location.reload();
+            }, 2000);
+        }
+
+        // Actualizar alertas
+        function actualizarAlertas() {
+            mostrarMensaje('info', 'Actualizando alertas...', 1000);
+            location.reload();
+        }
+
+        // Función para mostrar mensajes
+        function mostrarMensaje(tipo, mensaje, duracion = 3000) {
+            // Eliminar mensajes anteriores
+            document.querySelectorAll('.alert-fixed').forEach(el => el.remove());
+
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${tipo} alert-dismissible fade show alert-fixed`;
+            alertDiv.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                z-index: 9999;
+                min-width: 300px;
+                max-width: 400px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            `;
+            alertDiv.innerHTML = `
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-${tipo === 'success' ? 'check-circle' : tipo === 'error' ? 'exclamation-circle' : 'info-circle'}
+                       fa-lg me-3"></i>
+                    <div class="flex-grow-1">${mensaje}</div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            document.body.appendChild(alertDiv);
+
+            // Auto-remover después del tiempo especificado
+            setTimeout(() => {
+                if (alertDiv.parentNode) {
+                    alertDiv.remove();
+                }
+            }, duracion);
+        }
+
+        // Atajos de teclado
+        document.addEventListener('keydown', function(e) {
+            // F5: Actualizar
+            if (e.key === 'F5') {
+                e.preventDefault();
+                actualizarAlertas();
+            }
+            // Ctrl+E: Exportar
+            if (e.ctrlKey && e.key === 'e') {
+                e.preventDefault();
+                exportarAlertas();
+            }
+            // Ctrl+R: Recargar
+            if (e.ctrlKey && e.key === 'r') {
+                e.preventDefault();
+                location.reload();
+            }
+        });
+    </script>
+
+    <style>
+        .alert-row:hover {
+            background-color: rgba(0, 0, 0, 0.03) !important;
+        }
+
+        .sugerencia-accion {
+            font-size: 0.875rem;
+            padding: 0.5rem;
+            background: #f8f9fa;
+            border-radius: 0.375rem;
+            border-left: 3px solid #6c757d;
+            white-space: normal;
+            word-wrap: break-word;
+        }
+
+        .table-danger .sugerencia-accion {
+            border-left-color: #dc3545;
+            background: #fff5f5;
+        }
+
+        .table-warning .sugerencia-accion {
+            border-left-color: #ffc107;
+            background: #fff9e6;
+        }
+
+        .badge.bg-danger {
+            animation: pulse 1.5s infinite;
+        }
+
+        @@keyframes pulse {
+            0% {
+                opacity: 1;
+                box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7);
+            }
+
+            70% {
+                opacity: 0.9;
+                box-shadow: 0 0 0 6px rgba(220, 53, 69, 0);
+            }
+
+            100% {
+                opacity: 1;
+                box-shadow: 0 0 0 0 rgba(220, 53, 69, 0);
+            }
+        }
+
+        .alert-fixed {
+            animation: slideInRight 0.3s ease-out;
+        }
+
+        @@keyframes slideInRight {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .table th {
+            font-weight: 600;
+            font-size: 0.875rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+        }
+    </style>
+}

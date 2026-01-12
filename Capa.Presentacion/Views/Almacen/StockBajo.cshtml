@@ -1,0 +1,181 @@
+﻿@model List<Capa.Dominio.Entidades.Producto>
+@{
+    ViewData["Title"] = "Productos con Stock Bajo";
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">
+            <i class="fas fa-exclamation-triangle text-warning me-2"></i>Stock Bajo
+        </h2>
+        <p class="text-muted mb-0">Productos que requieren reposición urgente</p>
+    </div>
+    <div>
+        <a href="@Url.Action("Stock")" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Ver Todo el Stock
+        </a>
+        <a href="@Url.Action("Registrar", "Compra")" class="btn btn-success">
+            <i class="fas fa-truck me-2"></i>Registrar Compra
+        </a>
+    </div>
+</div>
+
+<!-- Alerta General -->
+@if (Model.Any())
+{
+    <div class="alert alert-warning d-flex align-items-center mb-4">
+        <i class="fas fa-exclamation-triangle fa-2x me-3"></i>
+        <div>
+            <h5 class="alert-heading mb-1">⚠️ Atención: @Model.Count productos con stock bajo</h5>
+            <p class="mb-0">Se recomienda realizar un pedido de reposición lo antes posible para evitar quiebres de stock.</p>
+        </div>
+    </div>
+}
+
+<!-- Tabla de Productos con Stock Bajo -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-warning text-dark">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">
+                <i class="fas fa-list me-2"></i>Productos que Requieren Reposición
+            </h5>
+            <span class="badge bg-dark">@Model.Count productos</span>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Producto</th>
+                            <th>Categoría</th>
+                            <th class="text-center">Stock Actual</th>
+                            <th class="text-center">Stock Mínimo</th>
+                            <th class="text-center">Faltante</th>
+                            <th class="text-center">% del Mínimo</th>
+                            <th class="text-center">Urgencia</th>
+                            <th class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var producto in Model.OrderBy(p => p.StockActual))
+                        {
+                            var porcentaje = producto.StockMinimo > 0
+                            ? (producto.StockActual / producto.StockMinimo * 100)
+                            : 0;
+
+                            var urgencia = porcentaje < 25 ? "CRÍTICA" :
+                            porcentaje < 50 ? "ALTA" :
+                            porcentaje < 75 ? "MEDIA" : "BAJA";
+
+                            var badgeUrgencia = porcentaje < 25 ? "danger" :
+                            porcentaje < 50 ? "warning" :
+                            porcentaje < 75 ? "info" : "secondary";
+
+                            <tr>
+                                <td>
+                                    <div>
+                                        <strong>@producto.NombreProducto</strong>
+                                        <br>
+                                        <small class="text-muted">@producto.CodigoBarras</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-info">@producto.NombreCategoria</span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-warning fs-6">
+                                        @producto.StockActual.ToString("N2")
+                                    </span>
+                                    <br>
+                                    <small class="text-muted">@producto.UnidadMedida</small>
+                                </td>
+                                <td class="text-center">
+                                    <span class="text-muted">@producto.StockMinimo.ToString("N2")</span>
+                                </td>
+                                <td class="text-center">
+                                    <strong class="text-danger">
+                                        @producto.CantidadFaltante.ToString("N2")
+                                    </strong>
+                                </td>
+                                <td class="text-center">
+                                    <div class="progress" style="height: 20px;">
+                                        <div class="progress-bar bg-@badgeUrgencia"
+                                             role="progressbar"
+                                             style="width: @porcentaje%"
+                                             aria-valuenow="@porcentaje"
+                                             aria-valuemin="0"
+                                             aria-valuemax="100">
+                                            @porcentaje.ToString("N0")%
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-@badgeUrgencia">
+                                        @urgencia
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="@Url.Action("DetalleStock", new { id = producto.IdProducto })"
+                                           class="btn btn-outline-primary"
+                                           title="Ver Detalle">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                        <a href="@Url.Action("Registrar", "Compra")"
+                                           class="btn btn-outline-success"
+                                           title="Registrar Compra">
+                                            <i class="fas fa-shopping-cart"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5">
+                <i class="fas fa-check-circle fa-4x text-success mb-3"></i>
+                <h5 class="text-success">✅ ¡Excelente!</h5>
+                <p class="text-muted">No hay productos con stock bajo</p>
+                <a href="@Url.Action("Stock")" class="btn btn-primary">
+                    <i class="fas fa-boxes me-2"></i>Ver Inventario Completo
+                </a>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Recomendaciones -->
+@if (Model.Any())
+{
+    <div class="card border-0 shadow-sm mt-4">
+        <div class="card-header bg-white">
+            <h6 class="mb-0">
+                <i class="fas fa-lightbulb me-2"></i>Recomendaciones
+            </h6>
+        </div>
+        <div class="card-body">
+            <ul class="mb-0">
+                <li class="mb-2">
+                    <strong>Urgencia Crítica (menos del 25%):</strong> Realizar pedido inmediatamente
+                </li>
+                <li class="mb-2">
+                    <strong>Urgencia Alta (25-50%):</strong> Planificar pedido en los próximos 2-3 días
+                </li>
+                <li class="mb-2">
+                    <strong>Urgencia Media (50-75%):</strong> Incluir en próximo pedido semanal
+                </li>
+                <li>
+                    <strong>Urgencia Baja (75-100%):</strong> Monitorear para futura reposición
+                </li>
+            </ul>
+        </div>
+    </div>
+}

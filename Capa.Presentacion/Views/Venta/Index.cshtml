@@ -1,0 +1,409 @@
+﻿@{
+    ViewData["Title"] = "Punto de Venta";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<!-- Estilos específicos del POS -->
+<style>
+    .pos-container {
+        min-height: calc(100vh - 100px);
+    }
+
+    .producto-item {
+        border-bottom: 1px solid #e2e8f0;
+        padding: 1rem;
+        transition: background 0.2s;
+    }
+
+        .producto-item:hover {
+            background: #f8fafc;
+        }
+
+        .producto-item:last-child {
+            border-bottom: none;
+        }
+
+    .empty-state {
+        padding: 3rem 1rem;
+        text-align: center;
+        color: #64748b;
+    }
+
+    .panel-total {
+        position: sticky;
+        bottom: 0;
+        background: white;
+        border-top: 2px solid #e2e8f0;
+        padding: 1.5rem;
+        box-shadow: 0 -4px 6px rgba(0,0,0,0.05);
+    }
+
+    .search-box {
+        position: relative;
+    }
+
+        .search-box .form-control {
+            padding-right: 3rem;
+            font-size: 1.1rem;
+            height: 3.5rem;
+        }
+
+        .search-box .btn {
+            position: absolute;
+            right: 0.5rem;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+    .total-display {
+        font-size: 2.5rem;
+        font-weight: 700;
+        color: #3b82f6;
+    }
+
+    .btn-finalizar {
+        height: 4rem;
+        font-size: 1.25rem;
+    }
+
+    .badge-cantidad {
+        position: absolute;
+        top: -8px;
+        right: -8px;
+        background: #ef4444;
+        color: white;
+        border-radius: 50%;
+        width: 24px;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .payment-option {
+        cursor: pointer;
+        transition: all 0.2s;
+        border: 2px solid #e2e8f0;
+    }
+
+        .payment-option:hover {
+            border-color: #3b82f6;
+            background: #eff6ff;
+        }
+
+        .payment-option input[type="radio"]:checked + label {
+            border-color: #3b82f6;
+            background: #eff6ff;
+        }
+</style>
+
+<div class="pos-container">
+    <div class="row g-4">
+        <!-- COLUMNA IZQUIERDA: Productos y Búsqueda -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-primary text-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="fas fa-cash-register me-2"></i>
+                            Punto de Venta
+                        </h5>
+                        <div class="position-relative">
+                            <i class="fas fa-shopping-cart fa-lg"></i>
+                            <span class="badge-cantidad" id="lblTotalItems">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-body p-0 d-flex flex-column">
+                    <!-- Búsqueda de Productos -->
+                    <div class="p-3 border-bottom bg-light">
+                        <div class="search-box">
+                            <input type="text"
+                                   class="form-control"
+                                   id="txtBusqueda"
+                                   placeholder="🔍 Escanear o buscar producto (Código/Nombre)..."
+                                   autocomplete="off"
+                                   autofocus>
+                            <button class="btn btn-primary" onclick="buscarProducto()">
+                                <i class="fas fa-search"></i>
+                            </button>
+                        </div>
+                        <small class="text-muted mt-2 d-block">
+                            💡 Presiona <kbd>Enter</kbd> para buscar o escanea el código de barras
+                        </small>
+                    </div>
+
+                    <!-- Lista de Productos en Carrito -->
+                    <div class="flex-grow-1 overflow-auto" style="max-height: calc(100vh - 400px);" id="listaProductos">
+                        <!-- Estado Vacío -->
+                        <div class="empty-state" id="emptyState">
+                            <i class="fas fa-shopping-basket fa-4x text-muted mb-3"></i>
+                            <h5 class="text-muted">Carrito Vacío</h5>
+                            <p class="text-muted mb-0">Escanea o busca productos para comenzar la venta</p>
+                        </div>
+                    </div>
+
+                    <!-- Panel de Totales -->
+                    <div class="panel-total">
+                        <div class="row g-3 mb-3">
+                            <div class="col-6">
+                                <div class="text-muted small">SUBTOTAL</div>
+                                <div class="h4 mb-0">S/ <span id="lblSubtotal">0.00</span></div>
+                            </div>
+                            <div class="col-6 text-end">
+                                <div class="text-muted small">TOTAL</div>
+                                <div class="total-display">S/ <span id="lblTotal">0.00</span></div>
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-danger btn-lg" onclick="limpiarCarrito()">
+                                <i class="fas fa-trash me-2"></i>Limpiar Carrito
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- COLUMNA DERECHA: Pago y Finalización -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-dollar-sign me-2"></i>
+                        Pago y Finalización
+                    </h5>
+                </div>
+
+                <div class="card-body">
+                    <!-- Tipo de Pago -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">Tipo de Pago</label>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <input type="radio" class="btn-check" name="tipoPago" id="pagoEfectivo" value="Contado" checked>
+                                <label class="payment-option btn btn-outline-primary w-100 p-3" for="pagoEfectivo">
+                                    <i class="fas fa-money-bill-wave fa-2x d-block mb-2"></i>
+                                    <small>Efectivo</small>
+                                </label>
+                            </div>
+                            <div class="col-6">
+                                <input type="radio" class="btn-check" name="tipoPago" id="pagoBilletera" value="Billetera Digital">
+                                <label class="payment-option btn btn-outline-primary w-100 p-3" for="pagoBilletera">
+                                    <i class="fas fa-mobile-alt fa-2x d-block mb-2"></i>
+                                    <small>Yape/Plin</small>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Monto Pagado -->
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Monto Pagado</label>
+                        <input type="number"
+                               class="form-control form-control-lg"
+                               id="txtMontoPagado"
+                               placeholder="0.00"
+                               step="0.01"
+                               oninput="calcularVuelto()">
+                    </div>
+
+                    <!-- Botones de Pago Rápido -->
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">Pago Rápido</label>
+                        <div class="btn-group w-100" role="group">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="pagoRapido(10)">S/ 10</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="pagoRapido(20)">S/ 20</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="pagoRapido(50)">S/ 50</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="pagoRapido(100)">S/ 100</button>
+                            <button type="button" class="btn btn-outline-primary btn-sm" onclick="pagoExacto()">Exacto</button>
+                        </div>
+                    </div>
+
+                    <!-- Vuelto -->
+                    <div class="alert alert-info mb-3" id="divVuelto" style="display: none;">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-bold">VUELTO:</span>
+                            <span class="h4 mb-0" id="lblVuelto">S/ 0.00</span>
+                        </div>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <!-- Boleta Declarable -->
+                    <div class="mb-3">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="chkDeclarable" onchange="toggleDatosCliente()">
+                            <label class="form-check-label fw-bold" for="chkDeclarable">
+                                <i class="fas fa-file-invoice me-1"></i>
+                                Generar Boleta Declarable (SUNAT)
+                            </label>
+                        </div>
+                        <small class="text-muted">Marque si requiere DNI del cliente</small>
+                    </div>
+
+                    <!-- Datos del Cliente (Oculto por defecto) -->
+                    <div id="divDatosCliente" style="display: none;">
+                        <div class="border rounded p-3 mb-3 bg-light">
+                            <div class="mb-2">
+                                <label class="form-label small mb-1">DNI del Cliente *</label>
+                                <input type="text"
+                                       class="form-control"
+                                       id="txtDNI"
+                                       placeholder="12345678"
+                                       maxlength="8"
+                                       pattern="[0-9]{8}">
+                            </div>
+                            <div>
+                                <label class="form-label small mb-1">Nombre del Cliente (Opcional)</label>
+                                <input type="text"
+                                       class="form-control"
+                                       id="txtNombreCliente"
+                                       placeholder="Juan Pérez"
+                                       maxlength="200">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Botón Finalizar -->
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-success btn-finalizar" onclick="finalizarVenta(event)">
+                            <i class="fas fa-check-circle me-2"></i>
+                            <span class="fw-bold">FINALIZAR VENTA</span>
+                        </button>
+                        <button class="btn btn-outline-danger" onclick="cancelarVenta()">
+                            <i class="fas fa-times me-2"></i>Cancelar Venta
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Selección de Productos (cuando hay múltiples resultados) -->
+<div class="modal fade" id="modalProductos" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-search me-2"></i>Seleccionar Producto
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="listaProductosModal">
+                <!-- Se llena dinámicamente -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Confirmación de Venta Exitosa -->
+<div class="modal fade" id="modalConfirmacion" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-body text-center p-5">
+                <div class="mb-4">
+                    <i class="fas fa-check-circle text-success" style="font-size: 5rem;"></i>
+                </div>
+                <h3 class="mb-3">¡Venta Completada!</h3>
+
+                <div class="bg-light rounded p-3 mb-4">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <small class="text-muted d-block">Boleta N°</small>
+                            <strong class="h5" id="confNumeroBoleta">-</strong>
+                        </div>
+                        <div class="col-4">
+                            <small class="text-muted d-block">Total</small>
+                            <strong id="confTotal">S/ 0.00</strong>
+                        </div>
+                        <div class="col-4">
+                            <small class="text-muted d-block">Pagado</small>
+                            <strong id="confPagado">S/ 0.00</strong>
+                        </div>
+                        <div class="col-4">
+                            <small class="text-muted d-block">Vuelto</small>
+                            <strong class="text-success" id="confVuelto">S/ 0.00</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button class="btn btn-primary btn-lg" onclick="imprimirBoleta()">
+                        <i class="fas fa-print me-2"></i>Imprimir Boleta
+                    </button>
+                    <button class="btn btn-success btn-lg" onclick="nuevaVenta()">
+                        <i class="fas fa-plus me-2"></i>Nueva Venta
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/venta.js"></script>
+    <script>
+        // Inicializar al cargar la página
+        document.addEventListener('DOMContentLoaded', function() {
+            inicializarPOS();
+
+            // Enter en búsqueda
+            document.getElementById('txtBusqueda').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    buscarProducto();
+                }
+            });
+
+            // Enter en DNI busca cliente (futuro)
+            document.getElementById('txtDNI').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter' && this.value.length === 8) {
+                    // Aquí podrías implementar búsqueda de cliente por DNI
+                }
+            });
+
+            // Solo números en DNI
+            document.getElementById('txtDNI').addEventListener('input', function(e) {
+                this.value = this.value.replace(/[^0-9]/g, '');
+            });
+        });
+
+        // Función para mostrar/ocultar datos del cliente
+        function toggleDatosCliente() {
+            const divDatos = document.getElementById('divDatosCliente');
+            const chkDeclarable = document.getElementById('chkDeclarable');
+            divDatos.style.display = chkDeclarable.checked ? 'block' : 'none';
+
+            if (chkDeclarable.checked) {
+                document.getElementById('txtDNI').focus();
+            }
+        }
+
+        // Atajos de teclado
+        document.addEventListener('keydown', function(e) {
+            // F2: Nueva venta
+            if (e.key === 'F2') {
+                e.preventDefault();
+                nuevaVenta();
+            }
+            // F9: Finalizar venta
+            if (e.key === 'F9') {
+                e.preventDefault();
+                finalizarVenta(e);
+            }
+            // ESC: Cancelar
+            if (e.key === 'Escape') {
+                const modals = document.querySelectorAll('.modal.show');
+                if (modals.length === 0) {
+                    cancelarVenta();
+                }
+            }
+        });
+    </script>
+}

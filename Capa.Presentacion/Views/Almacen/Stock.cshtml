@@ -1,0 +1,313 @@
+﻿@model List<Capa.Dominio.Entidades.Producto>
+@{
+    ViewData["Title"] = "Control de Stock";
+    var valorInventario = ViewBag.ValorInventario ?? 0m;
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">
+            <i class="fas fa-clipboard-list me-2"></i>Control de Stock
+        </h2>
+        <p class="text-muted mb-0">MonitorÃ©e el inventario completo del minimarket</p>
+    </div>
+    <div>
+        <a href="@Url.Action("StockBajo")" class="btn btn-warning">
+            <i class="fas fa-exclamation-triangle me-2"></i>Stock Bajo
+        </a>
+        <a href="@Url.Action("Vencimientos")" class="btn btn-danger">
+            <i class="fas fa-calendar-times me-2"></i>Vencimientos
+        </a>
+    </div>
+</div>
+
+<!-- Métricas Generales -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">Productos Activos</small>
+                        <h4 class="mb-0 text-primary">@Model.Count(p => p.Estado)</h4>
+                    </div>
+                    <div class="rounded-circle bg-primary bg-opacity-10 p-3">
+                        <i class="fas fa-boxes fa-2x text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">Valor Inventario</small>
+                        <h4 class="mb-0 text-success">S/ @Convert.ToDecimal(valorInventario).ToString("N2")</h4>
+                    </div>
+                    <div class="rounded-circle bg-success bg-opacity-10 p-3">
+                        <i class="fas fa-dollar-sign fa-2x text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">Stock Bajo</small>
+                        <h4 class="mb-0 text-warning">@Model.Count(p => p.EstadoStock == "STOCK BAJO")</h4>
+                    </div>
+                    <div class="rounded-circle bg-warning bg-opacity-10 p-3">
+                        <i class="fas fa-arrow-down fa-2x text-warning"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">Sin Stock</small>
+                        <h4 class="mb-0 text-danger">@Model.Count(p => p.StockActual == 0)</h4>
+                    </div>
+                    <div class="rounded-circle bg-danger bg-opacity-10 p-3">
+                        <i class="fas fa-times-circle fa-2x text-danger"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filtros -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label small fw-bold">Búsqueda</label>
+                <input type="text"
+                       id="txtBusqueda"
+                       class="form-control"
+                       placeholder="🔍 Buscar producto..."
+                       autocomplete="off">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold">Estado de Stock</label>
+                <select id="filtroStock" class="form-select">
+                    <option value="">Todos</option>
+                    <option value="DISPONIBLE">✅ Disponible</option>
+                    <option value="STOCK BAJO">⚠️ Stock Bajo</option>
+                    <option value="SIN STOCK">❌ Sin Stock</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold">Ordenar por</label>
+                <select id="ordenar" class="form-select">
+                    <option value="nombre">Nombre A-Z</option>
+                    <option value="stock-asc">Stock Menor-Mayor</option>
+                    <option value="stock-desc">Stock Mayor-Menor</option>
+                    <option value="valor">Valor Inventario</option>
+                </select>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabla de Stock -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white">
+        <h5 class="mb-0">
+            <i class="fas fa-list me-2"></i>Inventario Completo
+        </h5>
+    </div>
+    <div class="card-body p-0">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover mb-0" id="tablaStock">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Producto</th>
+                            <th>Categoría</th>
+                            <th class="text-center">Stock Actual</th>
+                            <th class="text-center">Stock Mínimo</th>
+                            <th class="text-end">Precio Compra</th>
+                            <th class="text-end">Valor en Stock</th>
+                            <th class="text-center">Estado</th>
+                            <th class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var producto in Model)
+                        {
+                            var valorStock = producto.StockActual * producto.PrecioCompra;
+                            var porcentajeStock = producto.StockMinimo > 0
+                            ? (producto.StockActual / producto.StockMinimo * 100)
+                            : 100;
+
+                            var badgeColor = producto.StockActual == 0 ? "danger" :
+                            producto.StockActual <= producto.StockMinimo ? "warning" : "success";
+
+                            <tr data-nombre="@producto.NombreProducto"
+                                data-stock="@producto.StockActual"
+                                data-estado="@producto.EstadoStock"
+                                data-valor="@valorStock">
+                                <td>
+                                    <div>
+                                        <strong>@producto.NombreProducto</strong>
+                                        <br>
+                                        <small class="text-muted">@producto.CodigoBarras</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-info">@producto.NombreCategoria</span>
+                                </td>
+                                <td class="text-center">
+                                    <div>
+                                        <span class="badge bg-@badgeColor fs-6">
+                                            @producto.StockActual.ToString("N2")
+                                        </span>
+                                        <br>
+                                        <small class="text-muted">@producto.UnidadMedida</small>
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <span class="text-muted">@producto.StockMinimo.ToString("N2")</span>
+                                    @if (producto.StockActual <= producto.StockMinimo && producto.StockActual > 0)
+                                    {
+                                        <br>
+                                        <small class="text-warning">
+                                            <i class="fas fa-exclamation-triangle me-1"></i>
+                                            @porcentajeStock.ToString("N0")%
+                                        </small>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <small class="text-muted">S/ @producto.PrecioCompra.ToString("N2")</small>
+                                </td>
+                                <td class="text-end">
+                                    <strong class="text-success">S/ @valorStock.ToString("N2")</strong>
+                                </td>
+                                <td class="text-center">
+                                    @if (producto.StockActual == 0)
+                                    {
+                                        <span class="badge bg-danger">
+                                            <i class="fas fa-times-circle me-1"></i>Sin Stock
+                                        </span>
+                                    }
+                                    else if (producto.StockActual <= producto.StockMinimo)
+                                    {
+                                        <span class="badge bg-warning">
+                                            <i class="fas fa-exclamation-triangle me-1"></i>Stock Bajo
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success">
+                                            <i class="fas fa-check-circle me-1"></i>Disponible
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="@Url.Action("DetalleStock", new { id = producto.IdProducto })"
+                                           class="btn btn-outline-primary"
+                                           title="Ver Detalle de Lotes">
+                                            <i class="fas fa-layer-group"></i>
+                                        </a>
+                                        <a href="@Url.Action("EditarProducto", new { id = producto.IdProducto })"
+                                           class="btn btn-outline-secondary"
+                                           title="Editar">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <th colspan="5" class="text-end">TOTALES:</th>
+                            <th class="text-end">
+                                <strong class="text-success">S/ @Model.Sum(p => p.StockActual * p.PrecioCompra).ToString("N2")</strong>
+                            </th>
+                            <th colspan="2"></th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5">
+                <i class="fas fa-box-open fa-4x text-muted mb-3"></i>
+                <h5 class="text-muted">No hay productos registrados</h5>
+                <p class="text-muted">Agregue productos para comenzar a gestionar el stock</p>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Búsqueda en tiempo real
+        document.getElementById('txtBusqueda').addEventListener('input', function(e) {
+            filtrarTabla();
+        });
+
+        // Filtro por estado
+        document.getElementById('filtroStock').addEventListener('change', function() {
+            filtrarTabla();
+        });
+
+        // Ordenamiento
+        document.getElementById('ordenar').addEventListener('change', function() {
+            ordenarTabla(this.value);
+        });
+
+        function filtrarTabla() {
+            const busqueda = document.getElementById('txtBusqueda').value.toLowerCase();
+            const estadoFiltro = document.getElementById('filtroStock').value;
+            const filas = document.querySelectorAll('#tablaStock tbody tr');
+
+            filas.forEach(fila => {
+                const nombre = fila.dataset.nombre.toLowerCase();
+                const estado = fila.dataset.estado;
+
+                const coincideBusqueda = nombre.includes(busqueda);
+                const coincibeEstado = !estadoFiltro || estado === estadoFiltro;
+
+                fila.style.display = (coincideBusqueda && coincibeEstado) ? '' : 'none';
+            });
+        }
+
+        function ordenarTabla(criterio) {
+            const tbody = document.querySelector('#tablaStock tbody');
+            const filas = Array.from(tbody.querySelectorAll('tr'));
+
+            filas.sort((a, b) => {
+                switch(criterio) {
+                    case 'nombre':
+                        return a.dataset.nombre.localeCompare(b.dataset.nombre);
+                    case 'stock-asc':
+                        return parseFloat(a.dataset.stock) - parseFloat(b.dataset.stock);
+                    case 'stock-desc':
+                        return parseFloat(b.dataset.stock) - parseFloat(a.dataset.stock);
+                    case 'valor':
+                        return parseFloat(b.dataset.valor) - parseFloat(a.dataset.valor);
+                    default:
+                        return 0;
+                }
+            });
+
+            filas.forEach(fila => tbody.appendChild(fila));
+        }
+    </script>
+}

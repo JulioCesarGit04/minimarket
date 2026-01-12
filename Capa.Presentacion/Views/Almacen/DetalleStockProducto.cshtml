@@ -1,0 +1,439 @@
+﻿@* @model Dictionary<string, object>
+@{
+    ViewData["Title"] = "Detalle de Stock por Lotes";
+    var producto = Model["producto"] as Capa.Dominio.Entidades.Producto;
+    var lotes = Model["lotes"] as List<Capa.Dominio.Entidades.Lote> ?? new List<Capa.Dominio.Entidades.Lote>();
+    var stockTotal = Model.ContainsKey("stockTotal") ? Convert.ToDecimal(Model["stockTotal"]) : 0m;
+    var stockEnLotes = Model.ContainsKey("stockEnLotes") ? Convert.ToDecimal(Model["stockEnLotes"]) : 0m;
+    var totalLotesActivos = Model.ContainsKey("totalLotesActivos") ? Convert.ToInt32(Model["totalLotesActivos"]) : 0;
+    var stockCoincide = Model.ContainsKey("stockCoincide") && (bool)Model["stockCoincide"];
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">
+            <i class="fas fa-layer-group me-2"></i>Stock por Lotes
+        </h2>
+        <p class="text-muted mb-0">Control detallado de inventario</p>
+    </div>
+    <div>
+        <button class="btn btn-outline-primary" onclick="location.reload()">
+            <i class="fas fa-sync-alt me-2"></i>Actualizar
+        </button>
+        <a href="@Url.Action("Productos")" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Volver
+        </a>
+    </div>
+</div>
+
+<!-- Información del Producto -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0">
+            <i class="fas fa-box me-2"></i>Información del Producto
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="d-flex align-items-start">
+                    <div class="rounded-circle bg-primary bg-opacity-10 p-3 me-3">
+                        <i class="fas fa-barcode fa-2x text-primary"></i>
+                    </div>
+                    <div>
+                        <h4 class="mb-1">@producto.NombreProducto</h4>
+                        <p class="text-muted mb-2">
+                            <i class="fas fa-hashtag me-1"></i>@producto.CodigoBarras
+                        </p>
+                        <span class="badge bg-info">@producto.NombreCategoria</span>
+                        <span class="badge bg-secondary ms-1">@producto.UnidadMedida</span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="row g-3">
+                    <div class="col-6">
+                        <div class="border rounded p-3 text-center">
+                            <small class="text-muted d-block">Precio Compra</small>
+                            <strong class="h5 text-danger">S/ @producto.PrecioCompra.ToString("N2")</strong>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="border rounded p-3 text-center">
+                            <small class="text-muted d-block">Precio Venta</small>
+                            <strong class="h5 text-success">S/ @producto.PrecioVenta.ToString("N2")</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Resumen de Stock -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-warehouse fa-2x text-primary mb-2"></i>
+                <small class="text-muted d-block">Stock Total</small>
+                <h3 class="mb-0 text-primary">@stockTotal.ToString("N2")</h3>
+                <small class="text-muted">@producto.UnidadMedida</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-layer-group fa-2x text-info mb-2"></i>
+                <small class="text-muted d-block">Stock en Lotes</small>
+                <h3 class="mb-0 text-info">@stockEnLotes.ToString("N2")</h3>
+                <small class="text-muted">@producto.UnidadMedida</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-boxes fa-2x text-success mb-2"></i>
+                <small class="text-muted d-block">Lotes Activos</small>
+                <h3 class="mb-0 text-success">@totalLotesActivos</h3>
+                <small class="text-muted">lotes</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body text-center">
+                @if (stockCoincide)
+                {
+                    <i class="fas fa-check-circle fa-2x text-success mb-2"></i>
+                    <small class="text-muted d-block">Estado</small>
+                    <h5 class="mb-0 text-success">Correcto</h5>
+                }
+                else
+                {
+                    <i class="fas fa-exclamation-triangle fa-2x text-warning mb-2"></i>
+                    <small class="text-muted d-block">Estado</small>
+                    <h5 class="mb-0 text-warning">Descuadre</h5>
+                }
+                <small class="text-muted d-block mt-1">
+                    Dif: @((stockTotal - stockEnLotes).ToString("N2"))
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Alerta de Descuadre -->
+@if (!stockCoincide)
+{
+    <div class="alert alert-warning border-0 shadow-sm mb-4" role="alert">
+        <div class="d-flex align-items-center">
+            <i class="fas fa-exclamation-triangle fa-2x me-3"></i>
+            <div>
+                <h5 class="alert-heading mb-1">Descuadre de Inventario Detectado</h5>
+                <p class="mb-0">
+                    El stock total (@stockTotal.ToString("N2")) no coincide con la suma de los lotes (@stockEnLotes.ToString("N2")).
+                    Diferencia: <strong>@((stockTotal - stockEnLotes).ToString("N2")) @producto.UnidadMedida</strong>
+                </p>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Tabla de Lotes -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-bottom">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">
+                <i class="fas fa-list me-2"></i>Lotes del Producto
+            </h5>
+            <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalNuevoLote">
+                <i class="fas fa-plus me-1"></i>Nuevo Lote
+            </button>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        @if (lotes.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="ps-4">Número Lote</th>
+                            <th>Proveedor</th>
+                            <th>Fecha Vencimiento</th>
+                            <th class="text-center">Stock Actual</th>
+                            <th class="text-center">Stock Inicial</th>
+                            <th class="text-center">Estado</th>
+                            <th class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var lote in lotes.OrderBy(l => l.FechaVencimiento))
+                        {
+                            var stockPorcentaje = lote.StockInicial > 0 ? (lote.StockActual / lote.StockInicial * 100) : 0;
+                            var diasParaVencer = (lote.FechaVencimiento - DateTime.Now).Days;
+                            var estadoVencimiento = diasParaVencer < 0 ? "vencido" : (diasParaVencer <= 30 ? "proximo" : "normal");
+
+                            <tr class="@(lote.StockActual <= 0 ? "table-secondary" : "")">
+                                <td class="ps-4">
+                                    <strong>@lote.NumeroLote</strong>
+                                </td>
+                                <td>@lote.NombreProveedor</td>
+                                <td>
+                                    <span class="badge @(estadoVencimiento == "vencido" ? "bg-danger" : (estadoVencimiento == "proximo" ? "bg-warning text-dark" : "bg-success"))">
+                                        <i class="fas fa-calendar-alt me-1"></i>
+                                        @lote.FechaVencimiento.ToString("dd/MM/yyyy")
+                                    </span>
+                                    @if (diasParaVencer >= 0 && diasParaVencer <= 30)
+                                    {
+                                        <small class="text-warning d-block mt-1">
+                                            <i class="fas fa-exclamation-circle me-1"></i>@diasParaVencer días
+                                        </small>
+                                    }
+                                    else if (diasParaVencer < 0)
+                                    {
+                                        <small class="text-danger d-block mt-1">
+                                            <i class="fas fa-times-circle me-1"></i>Vencido
+                                        </small>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <div>
+                                        <strong class="@(lote.StockActual <= 0 ? "text-danger" : "text-success")">
+                                            @lote.StockActual.ToString("N2")
+                                        </strong>
+                                        <small class="text-muted d-block">@producto.UnidadMedida</small>
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <span class="text-muted">@lote.StockInicial.ToString("N2")</span>
+                                </td>
+                                <td class="text-center">
+                                    <div class="progress" style="height: 20px;">
+                                        <div class="progress-bar @(stockPorcentaje > 50 ? "bg-success" : (stockPorcentaje > 20 ? "bg-warning" : "bg-danger"))"
+                                             role="progressbar"
+                                             style="width: @stockPorcentaje%"
+                                             aria-valuenow="@stockPorcentaje"
+                                             aria-valuemin="0"
+                                             aria-valuemax="100">
+                                            @stockPorcentaje.ToString("N0")%
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <button class="btn btn-sm btn-outline-info me-1"
+                                            onclick="verDetallesLote(@lote.IdLote)"
+                                            title="Ver detalles">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-primary me-1"
+                                            onclick="ajustarStockLote(@lote.IdLote)"
+                                            title="Ajustar stock"
+                                    @(lote.StockActual <= 0 ? "disabled" : "")>
+                                        <i class="fas fa-sliders-h"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger"
+                                            onclick="eliminarLote(@lote.IdLote)"
+                                            title="Eliminar lote"
+                                    @(lote.StockActual > 0 ? "disabled" : "")>
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5">
+                <i class="fas fa-inbox fa-4x text-muted mb-3"></i>
+                <h5 class="text-muted">No hay lotes registrados</h5>
+                <p class="text-muted">Registra el primer lote para este producto</p>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoLote">
+                    <i class="fas fa-plus me-2"></i>Agregar Lote
+                </button>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Modal Nuevo Lote -->
+<div class="modal fade" id="modalNuevoLote" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-plus-circle me-2"></i>Nuevo Lote
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="formNuevoLote">
+                <div class="modal-body">
+                    <input type="hidden" name="IdProducto" value="@producto.IdProducto" />
+
+                    <div class="mb-3">
+                        <label class="form-label">Número de Lote <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="NumeroLote" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Proveedor <span class="text-danger">*</span></label>
+                        <select class="form-select" name="IdProveedor" required>
+                            <option value="">Seleccione...</option>
+                            <!-- Aquí cargarías los proveedores desde el controlador -->
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Stock Inicial <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" name="StockInicial" step="0.01" min="0.01" required />
+                            <span class="input-group-text">@producto.UnidadMedida</span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Fecha de Vencimiento <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control" name="FechaVencimiento" required />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-1"></i>Guardar Lote
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            // Manejo del formulario de nuevo lote
+            $('#formNuevoLote').on('submit', function (e) {
+                e.preventDefault();
+
+                const formData = $(this).serialize();
+
+                $.ajax({
+                    url: '@Url.Action("CrearLote", "Inventario")',
+                    type: 'POST',
+                    data: formData,
+                    success: function (response) {
+                        if (response.success) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Lote creado',
+                                text: 'El lote se ha registrado correctamente',
+                                timer: 2000,
+                                showConfirmButton: false
+                            }).then(() => {
+                                location.reload();
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: response.message || 'No se pudo crear el lote'
+                            });
+                        }
+                    },
+                    error: function () {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Ocurrió un error al procesar la solicitud'
+                        });
+                    }
+                });
+            });
+        });
+
+        function verDetallesLote(idLote) {
+            // Implementar vista de detalles del lote
+            window.location.href = '@Url.Action("DetalleLote", "Inventario")' + '?id=' + idLote;
+        }
+
+        function ajustarStockLote(idLote) {
+            // Implementar ajuste de stock
+            Swal.fire({
+                title: 'Ajustar Stock',
+                html: `
+                    <input type="number" id="cantidadAjuste" class="swal2-input" placeholder="Cantidad" step="0.01">
+                    <select id="tipoAjuste" class="swal2-select">
+                        <option value="incremento">Incremento</option>
+                        <option value="decremento">Decremento</option>
+                    </select>
+                    <textarea id="motivoAjuste" class="swal2-textarea" placeholder="Motivo del ajuste"></textarea>
+                `,
+                showCancelButton: true,
+                confirmButtonText: 'Ajustar',
+                cancelButtonText: 'Cancelar',
+                preConfirm: () => {
+                    return {
+                        cantidad: document.getElementById('cantidadAjuste').value,
+                        tipo: document.getElementById('tipoAjuste').value,
+                        motivo: document.getElementById('motivoAjuste').value
+                    };
+                }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    // Enviar ajuste al servidor
+                    $.ajax({
+                        url: '@Url.Action("AjustarStockLote", "Inventario")',
+                        type: 'POST',
+                        data: {
+                            idLote: idLote,
+                            cantidad: result.value.cantidad,
+                            tipo: result.value.tipo,
+                            motivo: result.value.motivo
+                        },
+                        success: function (response) {
+                            if (response.success) {
+                                Swal.fire('Ajustado', 'El stock ha sido ajustado', 'success')
+                                    .then(() => location.reload());
+                            }
+                        }
+                    });
+                }
+            });
+        }
+
+        function eliminarLote(idLote) {
+            Swal.fire({
+                title: '¿Eliminar lote?',
+                text: 'Esta acción no se puede deshacer',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        url: '@Url.Action("EliminarLote", "Inventario")',
+                        type: 'POST',
+                        data: { id: idLote },
+                        success: function (response) {
+                            if (response.success) {
+                                Swal.fire('Eliminado', 'El lote ha sido eliminado', 'success')
+                                    .then(() => location.reload());
+                            }
+                        }
+                    });
+                }
+            });
+        }
+    </script>
+} *@

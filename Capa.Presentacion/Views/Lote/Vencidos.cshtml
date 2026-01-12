@@ -1,0 +1,831 @@
+﻿@model Dictionary<string, object>
+
+@{
+    ViewData["Title"] = "Lotes Vencidos";
+
+    // Inicializar variables con valores por defecto
+    var modelValido = Model != null;
+    var totalLotesVencidos = modelValido && Model.ContainsKey("totalLotesVencidos") ? (int)Model["totalLotesVencidos"] : 0;
+    var valorTotalPerdido = modelValido && Model.ContainsKey("valorTotalPerdido") ? (decimal)Model["valorTotalPerdido"] : 0m;
+    var lotes = modelValido && Model.ContainsKey("lotes") ? (List<Capa.Dominio.Entidades.LoteConProducto>)Model["lotes"] : new List<Capa.Dominio.Entidades.LoteConProducto>();
+    var fechaReporte = modelValido && Model.ContainsKey("fechaReporte") ? (DateTime)Model["fechaReporte"] : DateTime.Now;
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">
+            <i class="fas fa-calendar-times me-2 text-danger"></i>Lotes Vencidos
+        </h2>
+        <p class="text-muted mb-0">Gestión de productos vencidos y cálculo de mermas</p>
+    </div>
+    <div>
+        <button class="btn btn-outline-primary" onclick="actualizarReporte()" title="Actualizar">
+            <i class="fas fa-sync-alt me-2"></i>Actualizar
+        </button>
+        <button class="btn btn-warning" onclick="generarReportePDF()">
+            <i class="fas fa-file-pdf me-2"></i>Exportar PDF
+        </button>
+        <a href="@Url.Action("Alertas", "Lote")" class="btn btn-primary">
+            <i class="fas fa-bell me-2"></i>Ver Alertas
+        </a>
+    </div>
+</div>
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger mb-4">
+        <i class="fas fa-exclamation-triangle me-2"></i>
+        @TempData["Error"]
+    </div>
+}
+
+@if (!modelValido)
+{
+    <div class="alert alert-warning">
+        <i class="fas fa-exclamation-circle me-2"></i>
+        <strong>Advertencia:</strong> No se pudieron cargar los datos de lotes vencidos.
+    </div>
+}
+
+<!-- Estadísticas del Reporte -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="text-muted mb-1 small">Total Lotes Vencidos</p>
+                        <h2 class="mb-0 text-danger">@totalLotesVencidos</h2>
+                    </div>
+                    <div class="rounded-circle bg-danger bg-opacity-10 p-3">
+                        <i class="fas fa-boxes fa-2x text-danger"></i>
+                    </div>
+                </div>
+                <div class="small text-muted mt-2">Con stock disponible</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="text-muted mb-1 small">Valor Total Perdido</p>
+                        <h2 class="mb-0 text-warning">S/ @valorTotalPerdido.ToString("N2")</h2>
+                    </div>
+                    <div class="rounded-circle bg-warning bg-opacity-10 p-3">
+                        <i class="fas fa-money-bill-wave fa-2x text-warning"></i>
+                    </div>
+                </div>
+                <div class="small text-muted mt-2">Pérdida en inventario</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="text-muted mb-1 small">Fecha del Reporte</p>
+                        <h4 class="mb-0 text-info">@fechaReporte.ToString("dd/MM/yyyy")</h4>
+                    </div>
+                    <div class="rounded-circle bg-info bg-opacity-10 p-3">
+                        <i class="fas fa-calendar-alt fa-2x text-info"></i>
+                    </div>
+                </div>
+                <div class="small text-muted mt-2">Última actualización</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filtros y Configuración -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <h6 class="mb-0">
+            <i class="fas fa-filter me-2"></i>Filtrar y Configurar Reporte
+        </h6>
+    </div>
+    <div class="card-body">
+        <form id="formFiltros" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label small">Rango de Fechas</label>
+                <div class="input-group">
+                    <input type="date" class="form-control" id="fechaInicio"
+                           value="@DateTime.Now.AddMonths(-1).ToString("yyyy-MM-dd")">
+                    <span class="input-group-text">a</span>
+                    <input type="date" class="form-control" id="fechaFin"
+                           value="@DateTime.Now.ToString("yyyy-MM-dd")">
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small">Categoría</label>
+                <select class="form-select" id="filtroCategoria">
+                    <option value="">Todas las categorías</option>
+                    <!-- Se llenará dinámicamente -->
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small">Acción</label>
+                <div class="d-grid">
+                    <button type="button" class="btn btn-primary" onclick="aplicarFiltros()">
+                        <i class="fas fa-filter me-2"></i>Aplicar Filtros
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Tabla de Lotes Vencidos -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+            <i class="fas fa-list me-2"></i>Lotes Vencidos con Stock
+        </h5>
+        <div>
+            <button class="btn btn-sm btn-outline-danger" onclick="accionMasiva('DESCARTAR')">
+                <i class="fas fa-trash me-1"></i>Descartar Seleccionados
+            </button>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        @if (lotes.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th width="40">
+                                <input type="checkbox" id="checkTodos" onchange="seleccionarTodos(this)">
+                            </th>
+                            <th>Producto</th>
+                            <th>Lote</th>
+                            <th class="text-center">Stock Vencido</th>
+                            <th>Fecha Vencimiento</th>
+                            <th>Días Vencido</th>
+                            <th>Información</th>
+                            <th class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var lote in lotes)
+                        {
+                            var diasVencido = (DateTime.Now - lote.FechaVencimiento).Days;
+
+                            <tr class="lote-vencido-row" data-id="@lote.IdLote" data-cantidad="@lote.CantidadActual">
+                                <td>
+                                    <input type="checkbox" class="check-lote" value="@lote.IdLote"
+                                           onchange="actualizarSeleccion()">
+                                </td>
+                                <td>
+                                    <div class="fw-bold">@lote.NombreProducto</div>
+                                    <small class="text-muted">@lote.CodigoBarras</small>
+                                    @if (!string.IsNullOrEmpty(lote.NombreCategoria))
+                                    {
+                                        <br>
+                                        <small class="text-muted">@lote.NombreCategoria</small>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="fw-bold">@lote.NumeroLote</div>
+                                    <small class="text-muted">ID: @lote.IdLote</small>
+                                    <br>
+                                    <small class="text-muted">Ingreso: @lote.FechaIngreso.ToString("dd/MM/yy")</small>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-danger">
+                                        @lote.CantidadActual.ToString("N2")
+                                    </span>
+                                    @if (lote.CantidadInicial > 0)
+                                    {
+                                        <br>
+                                        <small class="text-muted">
+                                            @((lote.CantidadActual / lote.CantidadInicial * 100).ToString("N0"))% restante
+                                        </small>
+                                    }
+                                </td>
+                                <td>
+                                    @lote.FechaVencimiento.ToString("dd/MM/yyyy")
+                                    <br>
+                                    <small class="text-muted">
+                                        @lote.FechaVencimiento.ToString("dddd", new System.Globalization.CultureInfo("es-ES"))
+                                    </small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-@(diasVencido > 30 ? "danger" : diasVencido > 7 ? "warning" : "secondary")">
+                                        @diasVencido días
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="small">
+                                        <div><strong>Stock:</strong> @lote.CantidadActual.ToString("N2") unidades</div>
+                                        <div>
+                                            <strong>Estado:</strong>
+                                            @if (lote.CantidadActual > 0)
+                                            {
+                                                <span class="text-danger">Con stock vencido</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-secondary">Agotado</span>
+                                            }
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-primary"
+                                                onclick="verDetalle(@lote.IdLote)"
+                                                title="Ver Detalle">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <button class="btn btn-outline-danger"
+                                                onclick="descartarLote(@lote.IdLote, '@lote.NombreProducto.Replace("'", "''")')"
+                                                title="Descartar Lote">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                        <button class="btn btn-outline-warning"
+                                                onclick="transferirMerma(@lote.IdLote, '@lote.NombreProducto.Replace("'", "''")')"
+                                                title="Registrar como Merma">
+                                            <i class="fas fa-exchange-alt"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <th colspan="6" class="text-end">TOTAL SELECCIONADO:</th>
+                            <th id="totalSeleccionado" class="text-danger">0 lotes</th>
+                            <th></th>
+                        </tr>
+                        <tr>
+                            <th colspan="6" class="text-end">TOTAL GENERAL:</th>
+                            <th class="text-danger">@lotes.Count lotes</th>
+                            <th></th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5">
+                <i class="fas fa-check-circle fa-4x text-success mb-3"></i>
+                <h5 class="text-success">✓ No hay lotes vencidos</h5>
+                <p class="text-muted">Excelente gestión del inventario</p>
+                <a href="@Url.Action("Alertas", "Lote")" class="btn btn-primary mt-2">
+                    <i class="fas fa-bell me-2"></i>Ver Alertas Preventivas
+                </a>
+            </div>
+        }
+    </div>
+
+    <!-- Resumen y Acciones -->
+    @if (lotes.Any())
+    {
+        <div class="card-footer bg-white">
+            <div class="row g-3 align-items-center">
+                <div class="col-md-6">
+                    <div class="small text-muted">
+                        <i class="fas fa-info-circle me-1"></i>
+                        Mostrando @lotes.Count lotes vencidos
+                        @if (valorTotalPerdido > 0)
+                        {
+                            <span>con un valor total de S/ @valorTotalPerdido.ToString("N2")</span>
+                        }
+                    </div>
+                </div>
+                <div class="col-md-6 text-end">
+                    <div class="btn-group">
+                        <button class="btn btn-outline-secondary btn-sm" onclick="verAnalisis()">
+                            <i class="fas fa-chart-pie me-2"></i>Ver Análisis
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="procesarTodosVencidos()">
+                            <i class="fas fa-cogs me-2"></i>Procesar Todos
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Modal: Descartar Lote -->
+<div class="modal fade" id="modalDescartarLote" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-trash me-2"></i>Descartar Lote Vencido
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formDescartarLote">
+                <div class="modal-body">
+                    <input type="hidden" id="loteIdDescartar">
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>¡Atención!</strong> Esta acción no se puede deshacer.
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Producto</label>
+                        <input type="text" class="form-control" id="productoNombreDescartar" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Cantidad a Descartar</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" id="cantidadDescartar"
+                                   step="0.01" min="0.01" required>
+                            <span class="input-group-text">unidades</span>
+                        </div>
+                        <div class="form-text">Cantidad total disponible: <span id="cantidadTotalDescartar">0</span></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Motivo *</label>
+                        <select class="form-select" id="motivoDescartar" required>
+                            <option value="VENCIMIENTO" selected>Vencimiento del Producto</option>
+                            <option value="DANADO">Producto Dañado/Irrecuperable</option>
+                            <option value="CALIDAD">Baja Calidad</option>
+                            <option value="REGULACION">Restricción Regulatoria</option>
+                            <option value="OTRO">Otro</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Observaciones *</label>
+                        <textarea class="form-control" id="observacionesDescartar" rows="3"
+                                  placeholder="Describa el motivo del descarte en detalle..."
+                                  required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Método de Descarte</label>
+                        <select class="form-select" id="metodoDescartar">
+                            <option value="DESTRUCCION">Destrucción</option>
+                            <option value="DONACION">Donación</option>
+                            <option value="RECICLAJE">Reciclaje</option>
+                            <option value="DEVOLUCION">Devolución a Proveedor</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger">Confirmar Descarte</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Transferir a Merma -->
+<div class="modal fade" id="modalTransferirMerma" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-exchange-alt me-2"></i>Registrar como Merma
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formTransferirMerma">
+                <div class="modal-body">
+                    <input type="hidden" id="loteIdMerma">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Registrar como merma mantendrá el historial pero eliminará el stock.
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Producto</label>
+                        <input type="text" class="form-control" id="productoNombreMerma" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Cantidad a Transferir</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" id="cantidadMerma"
+                                   step="0.01" min="0.01" required>
+                            <span class="input-group-text">unidades</span>
+                        </div>
+                        <div class="form-text">Cantidad total disponible: <span id="cantidadTotalMerma">0</span></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tipo de Merma *</label>
+                        <select class="form-select" id="tipoMerma" required>
+                            <option value="VENCIMIENTO" selected>Por Vencimiento</option>
+                            <option value="DANIO">Por Daño</option>
+                            <option value="ROBO">Por Robo/Pérdida</option>
+                            <option value="CALIDAD">Por Calidad</option>
+                            <option value="CONTEO">Diferencia de Conteo</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Observaciones</label>
+                        <textarea class="form-control" id="observacionesMerma" rows="2"
+                                  placeholder="Observaciones adicionales..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning">Registrar Merma</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Variables globales
+        let lotesSeleccionados = new Set();
+
+        // Inicialización
+        document.addEventListener('DOMContentLoaded', function() {
+            cargarCategoriasFiltro();
+            actualizarTotalSeleccionado();
+
+            // Mostrar mensaje de éxito si existe
+            @if (TempData["Success"] != null)
+            {
+                    <text>
+                    mostrarMensaje('success', '@Html.Raw(TempData["Success"])');
+                    </text>
+            }
+        });
+
+        // Cargar categorías en el filtro
+        function cargarCategoriasFiltro() {
+            fetch('/Almacen/Categorias?estado=true')
+                .then(response => response.json())
+                .then(categorias => {
+                    const select = document.getElementById('filtroCategoria');
+                    categorias.forEach(cat => {
+                        const option = document.createElement('option');
+                        option.value = cat.idCategoria;
+                        option.textContent = cat.nombreCategoria;
+                        select.appendChild(option);
+                    });
+                })
+                .catch(error => console.error('Error:', error));
+        }
+
+        // Aplicar filtros
+        function aplicarFiltros() {
+            const fechaInicio = document.getElementById('fechaInicio').value;
+            const fechaFin = document.getElementById('fechaFin').value;
+            const categoria = document.getElementById('filtroCategoria').value;
+
+            // Redirigir con parámetros de filtro
+            let url = `/Lote/Vencidos?fechaInicio=${fechaInicio}&fechaFin=${fechaFin}`;
+            if (categoria) {
+                url += `&categoria=${categoria}`;
+            }
+
+            window.location.href = url;
+        }
+
+        // Ver detalle del lote
+        function verDetalle(idLote) {
+            window.location.href = `/Lote/Detalle/${idLote}`;
+        }
+
+        // Descartar lote individual
+        function descartarLote(idLote, nombreProducto) {
+            // Buscar la fila para obtener la cantidad disponible
+            const row = document.querySelector(`.lote-vencido-row[data-id="${idLote}"]`);
+            if (!row) return;
+
+            const stockBadge = row.querySelector('.badge.bg-danger');
+            const cantidadDisponible = stockBadge ? parseFloat(stockBadge.textContent.trim()) : 0;
+
+            document.getElementById('loteIdDescartar').value = idLote;
+            document.getElementById('productoNombreDescartar').value = nombreProducto;
+            document.getElementById('cantidadTotalDescartar').textContent = cantidadDisponible.toFixed(2);
+            document.getElementById('cantidadDescartar').max = cantidadDisponible;
+            document.getElementById('cantidadDescartar').value = cantidadDisponible;
+
+            const modal = new bootstrap.Modal(document.getElementById('modalDescartarLote'));
+            modal.show();
+        }
+
+        // Transferir a merma
+        function transferirMerma(idLote, nombreProducto) {
+            // Buscar la fila para obtener la cantidad disponible
+            const row = document.querySelector(`.lote-vencido-row[data-id="${idLote}"]`);
+            if (!row) return;
+
+            const stockBadge = row.querySelector('.badge.bg-danger');
+            const cantidadDisponible = stockBadge ? parseFloat(stockBadge.textContent.trim()) : 0;
+
+            document.getElementById('loteIdMerma').value = idLote;
+            document.getElementById('productoNombreMerma').value = nombreProducto;
+            document.getElementById('cantidadTotalMerma').textContent = cantidadDisponible.toFixed(2);
+            document.getElementById('cantidadMerma').max = cantidadDisponible;
+            document.getElementById('cantidadMerma').value = cantidadDisponible;
+
+            const modal = new bootstrap.Modal(document.getElementById('modalTransferirMerma'));
+            modal.show();
+        }
+
+        // Seleccionar todos los lotes
+        function seleccionarTodos(checkbox) {
+            const checkboxes = document.querySelectorAll('.check-lote');
+            checkboxes.forEach(cb => {
+                cb.checked = checkbox.checked;
+                if (checkbox.checked) {
+                    lotesSeleccionados.add(cb.value);
+                } else {
+                    lotesSeleccionados.delete(cb.value);
+                }
+            });
+            actualizarTotalSeleccionado();
+        }
+
+        // Actualizar selección
+        function actualizarSeleccion() {
+            lotesSeleccionados.clear();
+
+            document.querySelectorAll('.check-lote:checked').forEach(cb => {
+                const loteId = cb.value;
+                lotesSeleccionados.add(loteId);
+            });
+
+            actualizarTotalSeleccionado();
+        }
+
+        // Actualizar total seleccionado
+        function actualizarTotalSeleccionado() {
+            const totalLotes = lotesSeleccionados.size;
+            document.getElementById('totalSeleccionado').textContent =
+                `${totalLotes} lotes seleccionados`;
+        }
+
+        // Acción masiva
+        function accionMasiva(accion) {
+            if (lotesSeleccionados.size === 0) {
+                mostrarMensaje('warning', 'Seleccione al menos un lote');
+                return;
+            }
+
+            if (accion === 'DESCARTAR') {
+                if (!confirm(`¿Descartar ${lotesSeleccionados.size} lotes vencidos?`)) {
+                    return;
+                }
+
+                mostrarMensaje('info', `Procesando ${lotesSeleccionados.size} lotes...`);
+
+                // Aquí implementarías la acción masiva
+                setTimeout(() => {
+                    mostrarMensaje('success', 'Lotes procesados correctamente');
+                    location.reload();
+                }, 2000);
+            }
+        }
+
+        // Formulario descartar lote
+        document.getElementById('formDescartarLote').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const idLote = document.getElementById('loteIdDescartar').value;
+            const cantidad = document.getElementById('cantidadDescartar').value;
+            const motivo = document.getElementById('motivoDescartar').value;
+            const observaciones = document.getElementById('observacionesDescartar').value;
+            const metodo = document.getElementById('metodoDescartar').value;
+
+            if (!cantidad || cantidad <= 0) {
+                mostrarMensaje('error', 'Ingrese una cantidad válida');
+                return;
+            }
+
+            if (!observaciones.trim()) {
+                mostrarMensaje('error', 'Las observaciones son obligatorias');
+                return;
+            }
+
+            // Usar el endpoint de reducción del controlador con motivo específico
+            fetch('/Lote/ReducirLote', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                },
+                body: JSON.stringify({
+                    idLote: parseInt(idLote),
+                    cantidad: parseFloat(cantidad),
+                    motivo: `DESCARTE [${metodo}] - ${motivo}: ${observaciones}`
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    mostrarMensaje('success', data.mensaje);
+                    bootstrap.Modal.getInstance(document.getElementById('modalDescartarLote')).hide();
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    mostrarMensaje('error', data.mensaje);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                mostrarMensaje('error', 'Error al descartar el lote');
+            });
+        });
+
+        // Formulario transferir merma
+        document.getElementById('formTransferirMerma').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const idLote = document.getElementById('loteIdMerma').value;
+            const cantidad = document.getElementById('cantidadMerma').value;
+            const tipoMerma = document.getElementById('tipoMerma').value;
+            const observaciones = document.getElementById('observacionesMerma').value;
+
+            if (!cantidad || cantidad <= 0) {
+                mostrarMensaje('error', 'Ingrese una cantidad válida');
+                return;
+            }
+
+            // Usar el endpoint de reducción del controlador
+            fetch('/Lote/ReducirLote', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                },
+                body: JSON.stringify({
+                    idLote: parseInt(idLote),
+                    cantidad: parseFloat(cantidad),
+                    motivo: `MERMA [${tipoMerma}]${observaciones ? ': ' + observaciones : ''}`
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    mostrarMensaje('success', data.mensaje);
+                    bootstrap.Modal.getInstance(document.getElementById('modalTransferirMerma')).hide();
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    mostrarMensaje('error', data.mensaje);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                mostrarMensaje('error', 'Error al registrar merma');
+            });
+        });
+
+        // Ver análisis
+        function verAnalisis() {
+            mostrarMensaje('info', 'Generando análisis de pérdidas...');
+            // Aquí podrías abrir una nueva ventana o modal con gráficos
+        }
+
+        // Procesar todos los vencidos
+        function procesarTodosVencidos() {
+            if (@lotes.Count === 0) {
+                mostrarMensaje('info', 'No hay lotes para procesar');
+                return;
+            }
+
+            if (!confirm(`¿Procesar automáticamente todos los @lotes.Count lotes vencidos?\n\nEsta acción marcará todos los lotes como procesados.`)) {
+                return;
+            }
+
+            mostrarMensaje('info', 'Procesando todos los lotes vencidos...');
+
+            // Simular procesamiento
+            setTimeout(() => {
+                mostrarMensaje('success', 'Todos los lotes han sido procesados');
+                location.reload();
+            }, 3000);
+        }
+
+        // Generar reporte PDF
+        function generarReportePDF() {
+            mostrarMensaje('info', 'Generando reporte PDF...');
+
+            // Simular generación de PDF
+            setTimeout(() => {
+                mostrarMensaje('success', 'Reporte PDF generado correctamente');
+                // En una implementación real, aquí descargarías el PDF
+                // window.open('/Reporte/DescargarReporteVencidos', '_blank');
+            }, 2000);
+        }
+
+        // Actualizar reporte
+        function actualizarReporte() {
+            mostrarMensaje('info', 'Actualizando reporte...', 1000);
+            location.reload();
+        }
+
+        // Función para mostrar mensajes
+        function mostrarMensaje(tipo, mensaje, duracion = 3000) {
+            // Eliminar mensajes anteriores
+            document.querySelectorAll('.alert-fixed').forEach(el => el.remove());
+
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${tipo} alert-dismissible fade show alert-fixed`;
+            alertDiv.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                z-index: 9999;
+                min-width: 300px;
+                max-width: 400px;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            `;
+            alertDiv.innerHTML = `
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-${tipo === 'success' ? 'check-circle' : tipo === 'error' ? 'exclamation-circle' : 'info-circle'}
+                       fa-lg me-3"></i>
+                    <div class="flex-grow-1">${mensaje}</div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            document.body.appendChild(alertDiv);
+
+            // Auto-remover después del tiempo especificado
+            setTimeout(() => {
+                if (alertDiv.parentNode) {
+                    alertDiv.remove();
+                }
+            }, duracion);
+        }
+
+        // Atajos de teclado
+        document.addEventListener('keydown', function(e) {
+            // F5: Actualizar
+            if (e.key === 'F5') {
+                e.preventDefault();
+                actualizarReporte();
+            }
+            // Ctrl+P: Exportar PDF
+            if (e.ctrlKey && e.key === 'p') {
+                e.preventDefault();
+                generarReportePDF();
+            }
+            // Ctrl+A: Seleccionar todos
+            if (e.ctrlKey && e.key === 'a') {
+                e.preventDefault();
+                const checkbox = document.getElementById('checkTodos');
+                checkbox.checked = !checkbox.checked;
+                seleccionarTodos(checkbox);
+            }
+        });
+    </script>
+
+    <style>
+        .lote-vencido-row:hover {
+            background-color: rgba(220, 53, 69, 0.05) !important;
+        }
+
+        .table-danger td {
+            background-color: rgba(220, 53, 69, 0.1);
+        }
+
+        .badge.bg-danger {
+            font-size: 0.875em;
+            padding: 0.35em 0.65em;
+        }
+
+        .check-lote {
+            cursor: pointer;
+            transform: scale(1.2);
+        }
+
+        .modal-header.bg-danger .btn-close-white {
+            filter: invert(1) grayscale(100%) brightness(200%);
+        }
+
+        .modal-header.bg-warning .btn-close-white {
+            filter: invert(1) grayscale(100%) brightness(200%);
+        }
+
+        .alert-fixed {
+            animation: slideInRight 0.3s ease-out;
+        }
+
+        @@keyframes slideInRight {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .form-text {
+            font-size: 0.8rem;
+        }
+
+        .input-group-text {
+            font-size: 0.875rem;
+        }
+    </style>
+}

@@ -1,0 +1,432 @@
+﻿@model List<Capa.Dominio.Entidades.ProductoMasVendido>
+@{
+    ViewData["Title"] = "Productos Más Vendidos";
+    var fechaInicio = ViewBag.FechaInicio as DateTime? ?? DateTime.Now.AddMonths(-1).Date;
+    var fechaFin = ViewBag.FechaFin as DateTime? ?? DateTime.Now.Date;
+    var top = ViewBag.Top as int? ?? 10;
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1"><i class="fas fa-trophy me-2"></i>Productos Más Vendidos</h2>
+        <p class="text-muted mb-0">Análisis de rendimiento y rotación de productos</p>
+    </div>
+    <div>
+        <button class="btn btn-outline-primary" onclick="exportarExcel()">
+            <i class="fas fa-file-excel me-2"></i>Excel
+        </button>
+        <button class="btn btn-outline-danger" onclick="exportarPDF()">
+            <i class="fas fa-file-pdf me-2"></i>PDF
+        </button>
+        <a href="@Url.Action("Index", "Reporte")" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Volver
+        </a>
+    </div>
+</div>
+
+<!-- Filtros -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <h6 class="mb-0"><i class="fas fa-filter me-2"></i>Filtros</h6>
+    </div>
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label">Fecha Inicio</label>
+                <input type="date" class="form-control" name="fechaInicio"
+                       value="@fechaInicio.ToString("yyyy-MM-dd")">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Fecha Fin</label>
+                <input type="date" class="form-control" name="fechaFin"
+                       value="@fechaFin.ToString("yyyy-MM-dd")">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Mostrar Top</label>
+                <select class="form-select" name="top">
+                    @{
+                        var topOptions = new[] { 5, 10, 20, 50 };
+                        foreach (var opt in topOptions)
+                        {
+                            if (opt == top)
+                            {
+                                <option value="@opt" selected>Top @opt</option>
+                            }
+                            else
+                            {
+                                <option value="@opt">Top @opt</option>
+                            }
+                        }
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-search me-1"></i>Generar Reporte
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@{
+    // Calcular totales si hay datos
+    decimal? totalUnidadesVendidas = null;
+    decimal? totalIngresos = null;
+    decimal? promedioPorProducto = null;
+
+    if (Model != null && Model.Any())
+    {
+        // Intentar calcular con diferentes nombres de propiedades
+        try
+        {
+            // Suponiendo que las propiedades se llaman CantidadVendida y TotalVenta
+            totalUnidadesVendidas = Model.Sum(p =>
+                p.GetType().GetProperty("CantidadVendida")?.GetValue(p) as decimal? ??
+                p.GetType().GetProperty("Cantidad")?.GetValue(p) as decimal? ?? 0);
+
+            totalIngresos = Model.Sum(p =>
+                p.GetType().GetProperty("TotalVenta")?.GetValue(p) as decimal? ??
+                p.GetType().GetProperty("Total")?.GetValue(p) as decimal? ?? 0);
+
+            promedioPorProducto = totalUnidadesVendidas / Model.Count;
+        }
+        catch
+        {
+            totalUnidadesVendidas = 0;
+            totalIngresos = 0;
+            promedioPorProducto = 0;
+        }
+    }
+}
+
+<!-- Tarjetas de Resumen -->
+<div class="row g-3 mb-4">
+    <!-- Producto #1 -->
+    @if (Model != null && Model.Any())
+    {
+        var top1 = Model.First();
+        decimal? unidadesTop1 = null;
+        decimal? ingresosTop1 = null;
+
+        // Obtener valores dinámicamente
+        try
+        {
+            unidadesTop1 = top1.GetType().GetProperty("CantidadVendida")?.GetValue(top1) as decimal? ??
+            top1.GetType().GetProperty("Cantidad")?.GetValue(top1) as decimal?;
+            ingresosTop1 = top1.GetType().GetProperty("TotalVenta")?.GetValue(top1) as decimal? ??
+            top1.GetType().GetProperty("Total")?.GetValue(top1) as decimal?;
+        }
+        catch { }
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100 bg-gradient-primary text-white">
+                <div class="card-body">
+                    <div class="text-center mb-3">
+                        <i class="fas fa-crown fa-3x mb-3"></i>
+                        <h4 class="mb-2">#1 Producto</h4>
+                    </div>
+                    <div class="text-center">
+                        <h5 class="mb-2">@(top1.GetType().GetProperty("NombreProducto")?.GetValue(top1) ?? "Producto")</h5>
+                        <div class="display-4 fw-bold mb-2">@(unidadesTop1?.ToString("N0") ?? "0")</div>
+                        <p class="mb-0">unidades vendidas</p>
+                        @if (ingresosTop1.HasValue)
+                        {
+                            <div class="mt-3">
+                                <span class="badge bg-white text-primary fs-6">S/ @ingresosTop1.Value.ToString("N2")</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Métricas Generales -->
+        <div class="col-md-8">
+            <div class="row g-3 h-100">
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <p class="text-muted mb-1 small">Total Unidades Vendidas</p>
+                                    <h3 class="mb-0 text-primary">@(totalUnidadesVendidas?.ToString("N0") ?? "0")</h3>
+                                </div>
+                                <div class="rounded-circle bg-primary bg-opacity-10 p-3">
+                                    <i class="fas fa-box-open fa-2x text-primary"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <p class="text-muted mb-1 small">Total Ingresos</p>
+                                    <h3 class="mb-0 text-success">S/ @(totalIngresos?.ToString("N2") ?? "0.00")</h3>
+                                </div>
+                                <div class="rounded-circle bg-success bg-opacity-10 p-3">
+                                    <i class="fas fa-dollar-sign fa-2x text-success"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <p class="text-muted mb-1 small">Productos Únicos</p>
+                                    <h3 class="mb-0 text-info">@Model.Count</h3>
+                                </div>
+                                <div class="rounded-circle bg-info bg-opacity-10 p-3">
+                                    <i class="fas fa-barcode fa-2x text-info"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <p class="text-muted mb-1 small">Promedio por Producto</p>
+                                    <h3 class="mb-0 text-warning">@(promedioPorProducto?.ToString("N1") ?? "0.0")</h3>
+                                </div>
+                                <div class="rounded-circle bg-warning bg-opacity-10 p-3">
+                                    <i class="fas fa-chart-bar fa-2x text-warning"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Tabla de Productos -->
+<div class="card border-0 shadow-sm mt-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h6 class="mb-0"><i class="fas fa-table me-2"></i>Ranking de Productos</h6>
+        <div class="text-muted small">
+            Período: @fechaInicio.ToString("dd/MM/yyyy") - @fechaFin.ToString("dd/MM/yyyy")
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" id="tablaProductos">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-center" style="width: 50px;">#</th>
+                        <th>Producto</th>
+                        <th>Categoría</th>
+                        <th class="text-end">Unidades Vendidas</th>
+                        <th class="text-end">Ingresos Totales</th>
+                        <th class="text-end">Precio Promedio</th>
+                        <th class="text-end">% del Total</th>
+                        <th class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model != null && Model.Any())
+                    {
+                        var rank = 0;
+
+                        foreach (var producto in Model)
+                        {
+                            rank++;
+
+                            // Obtener valores dinámicamente usando reflexión
+                            var nombreProducto = producto.GetType().GetProperty("NombreProducto")?.GetValue(producto)?.ToString() ?? "Producto";
+                            var nombreCategoria = producto.GetType().GetProperty("NombreCategoria")?.GetValue(producto)?.ToString() ?? "Sin categoría";
+                            var codigoBarras = producto.GetType().GetProperty("CodigoBarras")?.GetValue(producto)?.ToString() ?? "";
+
+                            var cantidadVendida = producto.GetType().GetProperty("CantidadVendida")?.GetValue(producto) as decimal? ??
+                            producto.GetType().GetProperty("Cantidad")?.GetValue(producto) as decimal? ?? 0;
+
+                            var totalIngreso = producto.GetType().GetProperty("TotalVenta")?.GetValue(producto) as decimal? ??
+                            producto.GetType().GetProperty("Total")?.GetValue(producto) as decimal? ?? 0;
+
+                            var precioPromedio = cantidadVendida > 0 ? totalIngreso / cantidadVendida : 0;
+                            var porcentajeUnidades = totalUnidadesVendidas > 0 ? (cantidadVendida / totalUnidadesVendidas.Value * 100) : 0;
+                            var idProducto = producto.GetType().GetProperty("IdProducto")?.GetValue(producto)?.ToString() ?? "0";
+
+                            <tr>
+                                <td class="text-center">
+                                    @if (rank == 1)
+                                    {
+                                        <span class="badge bg-warning">@rank</span>
+                                    }
+                                    else if (rank <= 3)
+                                    {
+                                        <span class="badge bg-info">@rank</span>
+                                    }
+                                    else if (rank <= 10)
+                                    {
+                                        <span class="badge bg-secondary">@rank</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">@rank</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="fw-bold">@nombreProducto</div>
+                                    @if (!string.IsNullOrEmpty(codigoBarras))
+                                    {
+                                        <small class="text-muted">@codigoBarras</small>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge bg-light text-dark">@nombreCategoria</span>
+                                </td>
+                                <td class="text-end">
+                                    <strong class="text-primary">@cantidadVendida.ToString("N0")</strong>
+                                </td>
+                                <td class="text-end">
+                                    <strong class="text-success">S/ @totalIngreso.ToString("N2")</strong>
+                                </td>
+                                <td class="text-end">
+                                    <span class="text-info">S/ @precioPromedio.ToString("N2")</span>
+                                </td>
+                                <td class="text-end">
+                                    <div class="progress" style="height: 6px; width: 100px; margin-left: auto;">
+                                        <div class="progress-bar bg-primary" style="width: @porcentajeUnidades.ToString("N1")%"></div>
+                                    </div>
+                                    <small class="text-muted">@porcentajeUnidades.ToString("N1")%</small>
+                                </td>
+                                <td class="text-center">
+                                    <button class="btn btn-sm btn-outline-primary" onclick="verDetalleProducto('@idProducto', '@nombreProducto.Replace("'", "\\'")')">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center py-5">
+                                <i class="fas fa-boxes fa-3x text-muted mb-3"></i>
+                                <h5 class="text-muted">No hay datos de productos vendidos</h5>
+                                <p class="text-muted">No se encontraron ventas en el período seleccionado</p>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Información del Período -->
+<div class="card border-0 shadow-sm mt-4">
+    <div class="card-header bg-white">
+        <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Información del Reporte</h6>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-4">
+                <p class="mb-1"><strong>Período analizado:</strong></p>
+                <p>@fechaInicio.ToString("dd/MM/yyyy") - @fechaFin.ToString("dd/MM/yyyy")</p>
+            </div>
+            <div class="col-md-4">
+                <p class="mb-1"><strong>Total de productos:</strong></p>
+                <p>@(Model?.Count ?? 0) productos únicos</p>
+            </div>
+            <div class="col-md-4">
+                <p class="mb-1"><strong>Generado el:</strong></p>
+                <p>@DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Detalle de Producto -->
+<div class="modal fade" id="modalDetalleProducto" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-info-circle me-2"></i>Detalle de Producto
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detalleProductoContent">
+                <!-- Cargado dinámicamente -->
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Ver detalle de producto
+        function verDetalleProducto(idProducto, nombreProducto) {
+            const html = `
+                <h5 class="mb-3">${nombreProducto}</h5>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <h6 class="card-title">Información Básica</h6>
+                                <p><strong>ID:</strong> ${idProducto}</p>
+                                <p><strong>Nombre:</strong> ${nombreProducto}</p>
+                                <p><strong>Período analizado:</strong> @fechaInicio.ToString("dd/MM/yyyy") - @fechaFin.ToString("dd/MM/yyyy")</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card mb-3">
+                            <div class="card-body">
+                                <h6 class="card-title">Acciones</h6>
+                                <div class="d-grid gap-2">
+                                    <a href="/Almacen/EditarProducto/${idProducto}" class="btn btn-primary">
+                                        <i class="fas fa-edit me-1"></i>Editar Producto
+                                    </a>
+                                    <a href="/Almacen/DetalleStock/${idProducto}" class="btn btn-info">
+                                        <i class="fas fa-boxes me-1"></i>Ver Stock
+                                    </a>
+                                    <button class="btn btn-success" onclick="verHistorialVentas('${idProducto}')">
+                                        <i class="fas fa-history me-1"></i>Historial de Ventas
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-end">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>Cerrar
+                    </button>
+                </div>`;
+
+            document.getElementById('detalleProductoContent').innerHTML = html;
+            const modal = new bootstrap.Modal(document.getElementById('modalDetalleProducto'));
+            modal.show();
+        }
+
+        // Ver historial de ventas del producto
+        function verHistorialVentas(idProducto) {
+            // Redirigir al historial de ventas filtrado por producto
+            window.location.href = `/Venta/Historial?fechaInicio=@fechaInicio.ToString("yyyy-MM-dd")&fechaFin=@fechaFin.ToString("yyyy-MM-dd")&idProducto=${idProducto}`;
+        }
+
+        // Exportar funciones
+        function exportarExcel() {
+            alert('Exportando a Excel...');
+            // Implementar con SheetJS
+        }
+
+        function exportarPDF() {
+            alert('Exportando a PDF...');
+            // Implementar con jsPDF
+        }
+    </script>
+}

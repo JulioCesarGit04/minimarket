@@ -1,0 +1,314 @@
+﻿@model List<Capa.Dominio.Entidades.Producto>
+@{
+    ViewData["Title"] = "Gestión de Productos";
+    var categorias = ViewBag.Categorias as List<Capa.Dominio.Entidades.Categoria> ?? new List<Capa.Dominio.Entidades.Categoria>();
+    var estadoFiltro = ViewBag.EstadoFiltro as bool?;
+    var categoriaFiltro = ViewBag.CategoriaFiltro as int?;
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">
+            <i class="fas fa-boxes me-2"></i>Gestión de Productos
+        </h2>
+        <p class="text-muted mb-0">Administre el catálogo de productos del minimarket</p>
+    </div>
+    <div>
+        <a href="@Url.Action("CrearProducto")" class="btn btn-primary">
+            <i class="fas fa-plus-circle me-2"></i>Nuevo Producto
+        </a>
+    </div>
+</div>
+
+<!-- Filtros -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" id="formFiltros">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">Categoría</label>
+                    <select name="idCategoria" class="form-select" onchange="this.form.submit()">
+                        <option value="">📦 Todas las categorías</option>
+                        @foreach (var cat in categorias)
+                        {
+                            // <option value="@cat.IdCategoria" 
+                            //         @(categoriaFiltro == cat.IdCategoria ? "selected" : "")>
+                            //     @cat.NombreCategoria
+                            // </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">Estado</label>
+                    <select name="estado" class="form-select" onchange="this.form.submit()">
+                        <option value="">🔍 Todos los estados</option>
+                        //LINEAS PASADAS A JULIO XD
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">Búsqueda</label>
+                    <input type="text" 
+                           id="txtBusqueda" 
+                           class="form-control" 
+                           placeholder="🔍 Buscar por nombre o código..."
+                           autocomplete="off">
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Estadísticas Rápidas -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">Total Productos</small>
+                        <h4 class="mb-0 text-primary">@Model.Count</h4>
+                    </div>
+                    <div class="rounded-circle bg-primary bg-opacity-10 p-3">
+                        <i class="fas fa-box fa-2x text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">Activos</small>
+                        <h4 class="mb-0 text-success">@Model.Count(p => p.Estado)</h4>
+                    </div>
+                    <div class="rounded-circle bg-success bg-opacity-10 p-3">
+                        <i class="fas fa-check-circle fa-2x text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">Stock Bajo</small>
+                        <h4 class="mb-0 text-warning">@Model.Count(p => p.EstadoStock == "STOCK BAJO")</h4>
+                    </div>
+                    <div class="rounded-circle bg-warning bg-opacity-10 p-3">
+                        <i class="fas fa-exclamation-triangle fa-2x text-warning"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">Sin Stock</small>
+                        <h4 class="mb-0 text-danger">@Model.Count(p => p.StockActual == 0)</h4>
+                    </div>
+                    <div class="rounded-circle bg-danger bg-opacity-10 p-3">
+                        <i class="fas fa-times-circle fa-2x text-danger"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabla de Productos -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+            <i class="fas fa-list me-2"></i>Listado de Productos
+        </h5>
+        <span class="badge bg-primary">@Model.Count productos</span>
+    </div>
+    <div class="card-body p-0">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover mb-0" id="tablaProductos">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Código</th>
+                            <th>Producto</th>
+                            <th>Categoría</th>
+                            <th>Precio</th>
+                            <th class="text-center">Stock</th>
+                            <th class="text-center">Estado</th>
+                            <th class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var producto in Model)
+                        {
+                            var badgeStock = producto.StockActual == 0 ? "danger" : 
+                                           producto.EstadoStock == "STOCK BAJO" ? "warning" : "success";
+                            
+                            <tr>
+                                <td>
+                                    <strong>@producto.CodigoBarras</strong>
+                                </td>
+                                <td>
+                                    <div>
+                                        <strong>@producto.NombreProducto</strong>
+                                        <br>
+                                        <small class="text-muted">@producto.UnidadMedida</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-info">@producto.NombreCategoria</span>
+                                </td>
+                                <td>
+                                    <div>
+                                        <strong class="text-success">S/ @producto.PrecioVenta.ToString("N2")</strong>
+                                        <br>
+                                        <small class="text-muted">Compra: S/ @producto.PrecioCompra.ToString("N2")</small>
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-@badgeStock">
+                                        @producto.StockActual.ToString("N2")
+                                    </span>
+                                    <br>
+                                    <small class="text-muted">Mín: @producto.StockMinimo</small>
+                                </td>
+                                <td class="text-center">
+                                    @if (producto.Estado)
+                                    {
+                                        <span class="badge bg-success">
+                                            <i class="fas fa-check me-1"></i>Activo
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">
+                                            <i class="fas fa-ban me-1"></i>Inactivo
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="@Url.Action("EditarProducto", new { id = producto.IdProducto })" 
+                                           class="btn btn-outline-primary" 
+                                           title="Editar">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <a href="@Url.Action("DetalleStock", new { id = producto.IdProducto })" 
+                                           class="btn btn-outline-info" 
+                                           title="Ver Stock">
+                                            <i class="fas fa-boxes"></i>
+                                        </a>
+                                        <button type="button" 
+                                                class="btn btn-outline-@(producto.Estado ? "danger" : "success")"
+                                                onclick="cambiarEstado(@producto.IdProducto, @producto.Estado.ToString().ToLower())"
+                                                title="@(producto.Estado ? "Desactivar" : "Activar")">
+                                            <i class="fas fa-@(producto.Estado ? "ban" : "check")"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5">
+                <i class="fas fa-box-open fa-4x text-muted mb-3"></i>
+                <h5 class="text-muted">No hay productos registrados</h5>
+                <p class="text-muted">Comience agregando su primer producto</p>
+                <a href="@Url.Action("CrearProducto")" class="btn btn-primary">
+                    <i class="fas fa-plus-circle me-2"></i>Agregar Producto
+                </a>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    // Búsqueda en tiempo real
+    document.getElementById('txtBusqueda').addEventListener('input', function(e) {
+        const searchTerm = e.target.value.toLowerCase();
+        const rows = document.querySelectorAll('#tablaProductos tbody tr');
+        
+        rows.forEach(row => {
+            const text = row.textContent.toLowerCase();
+            row.style.display = text.includes(searchTerm) ? '' : 'none';
+        });
+    });
+
+    // Cambiar estado
+    function cambiarEstado(id, estadoActual) {
+        const nuevoEstado = !estadoActual;
+        const accion = nuevoEstado ? 'activar' : 'desactivar';
+        
+        if (confirm(`¿Está seguro de ${accion} este producto?`)) {
+            fetch('@Url.Action("CambiarEstadoProducto")', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    id: id,
+                    estado: nuevoEstado
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showNotification('success', data.mensaje);
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    showNotification('error', data.mensaje);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showNotification('error', 'Error al cambiar el estado');
+            });
+        }
+    }
+
+    // Notificaciones
+    function showNotification(type, message) {
+        const colors = {
+            success: '#10b981',
+            error: '#ef4444',
+            warning: '#f59e0b',
+            info: '#3b82f6'
+        };
+        
+        const toast = document.createElement('div');
+        toast.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: ${colors[type]};
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            z-index: 9999;
+            animation: slideIn 0.3s ease;
+        `;
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        
+        setTimeout(() => {
+            toast.style.animation = 'slideOut 0.3s ease';
+            setTimeout(() => toast.remove(), 300);
+        }, 3000);
+    }
+</script>
+}

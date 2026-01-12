@@ -1,0 +1,476 @@
+﻿@model List<Capa.Dominio.Entidades.Compra>
+@{
+    ViewData["Title"] = "Historial de Compras";
+    var fechaInicio = ViewBag.FechaInicio as DateTime? ?? DateTime.Now.AddMonths(-1);
+    var fechaFin = ViewBag.FechaFin as DateTime? ?? DateTime.Now;
+    
+    // Calcular totales
+    var totalCompras = Model.Sum(c => c.CostoTotal);
+    var cantidadCompras = Model.Count;
+    var promedioCompra = cantidadCompras > 0 ? totalCompras / cantidadCompras : 0;
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">
+            <i class="fas fa-history me-2"></i>Historial de Compras
+        </h2>
+        <p class="text-muted mb-0">Consulte todas las compras realizadas</p>
+    </div>
+    <div>
+        <a href="@Url.Action("Registrar")" class="btn btn-success">
+            <i class="fas fa-plus-circle me-2"></i>Nueva Compra
+        </a>
+    </div>
+</div>
+
+<!-- Filtros de Fecha -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" id="formFiltros">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">
+                        <i class="fas fa-calendar-alt me-1"></i>Fecha Inicio
+                    </label>
+                    <input type="date" 
+                           name="fechaInicio" 
+                           class="form-control" 
+                           value="@fechaInicio.ToString("yyyy-MM-dd")"
+                           max="@DateTime.Now.ToString("yyyy-MM-dd")">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">
+                        <i class="fas fa-calendar-alt me-1"></i>Fecha Fin
+                    </label>
+                    <input type="date" 
+                           name="fechaFin" 
+                           class="form-control" 
+                           value="@fechaFin.ToString("yyyy-MM-dd")"
+                           max="@DateTime.Now.ToString("yyyy-MM-dd")">
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-search me-2"></i>Filtrar
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        <!-- Botones de Rangos Rápidos -->
+        <div class="mt-3">
+            <small class="text-muted d-block mb-2">Rangos rápidos:</small>
+            <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary" onclick="setRango('hoy')">
+                    Hoy
+                </button>
+                <button type="button" class="btn btn-outline-secondary" onclick="setRango('semana')">
+                    Esta Semana
+                </button>
+                <button type="button" class="btn btn-outline-secondary" onclick="setRango('mes')">
+                    Este Mes
+                </button>
+                <button type="button" class="btn btn-outline-secondary" onclick="setRango('trimestre')">
+                    Último Trimestre
+                </button>
+                <button type="button" class="btn btn-outline-secondary" onclick="setRango('anio')">
+                    Este Año
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tarjetas de Resumen -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">Total Compras</small>
+                        <h4 class="mb-0 text-danger">S/ @totalCompras.ToString("N2")</h4>
+                        <small class="text-muted">@cantidadCompras operaciones</small>
+                    </div>
+                    <div class="rounded-circle bg-danger bg-opacity-10 p-3">
+                        <i class="fas fa-shopping-cart fa-2x text-danger"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">Promedio por Compra</small>
+                        <h4 class="mb-0 text-info">S/ @promedioCompra.ToString("N2")</h4>
+                        <small class="text-muted">Valor promedio</small>
+                    </div>
+                    <div class="rounded-circle bg-info bg-opacity-10 p-3">
+                        <i class="fas fa-calculator fa-2x text-info"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">Período</small>
+                        <h6 class="mb-0 text-primary">
+                            @fechaInicio.ToString("dd/MM/yyyy")
+                        </h6>
+                        <small class="text-muted">
+                            hasta @fechaFin.ToString("dd/MM/yyyy")
+                        </small>
+                    </div>
+                    <div class="rounded-circle bg-primary bg-opacity-10 p-3">
+                        <i class="fas fa-calendar-check fa-2x text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabla de Compras -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+            <i class="fas fa-list me-2"></i>Listado de Compras
+        </h5>
+        <span class="badge bg-success">@Model.Count registros</span>
+    </div>
+    <div class="card-body p-0">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Compra #</th>
+                            <th>Fecha</th>
+                            <th>Descripción</th>
+                            <th class="text-center">Productos</th>
+                            <th class="text-end">Costo Total</th>
+                            <th class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var compra in Model.OrderByDescending(c => c.FechaCompra))
+                        {
+                            <tr>
+                                <td>
+                                    <strong class="text-primary">#@compra.IdCompra</strong>
+                                </td>
+                                <td>
+                                    <div>
+                                        <strong>@compra.FechaCompra.ToString("dd/MM/yyyy")</strong>
+                                        <br>
+                                        <small class="text-muted">
+                                            <i class="fas fa-clock me-1"></i>
+                                            @compra.FechaCompra.ToString("HH:mm")
+                                        </small>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div>
+                                        @compra.Descripcion
+                                        @if (!string.IsNullOrEmpty(compra.Observaciones))
+                                        {
+                                            <br>
+                                            <small class="text-muted">
+                                                <i class="fas fa-comment me-1"></i>
+                                                @compra.Observaciones
+                                            </small>
+                                        }
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-info">
+                                        <i class="fas fa-boxes me-1"></i>
+                                        @compra.TotalProductos
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <strong class="text-danger h5 mb-0">
+                                        S/ @compra.CostoTotal.ToString("N2")
+                                    </strong>
+                                </td>
+                                <td class="text-center">
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="@Url.Action("Detalle", new { id = compra.IdCompra })" 
+                                           class="btn btn-outline-primary"
+                                           title="Ver Detalle">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                        <button type="button" 
+                                                class="btn btn-outline-secondary"
+                                                onclick="imprimirCompra(@compra.IdCompra)"
+                                                title="Imprimir">
+                                            <i class="fas fa-print"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <th colspan="4" class="text-end">TOTAL:</th>
+                            <th class="text-end">
+                                <strong class="text-danger h5 mb-0">
+                                    S/ @totalCompras.ToString("N2")
+                                </strong>
+                            </th>
+                            <th></th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5">
+                <i class="fas fa-inbox fa-4x text-muted mb-3"></i>
+                <h5 class="text-muted">No hay compras en este período</h5>
+                <p class="text-muted">
+                    No se encontraron compras entre 
+                    <strong>@fechaInicio.ToString("dd/MM/yyyy")</strong> y 
+                    <strong>@fechaFin.ToString("dd/MM/yyyy")</strong>
+                </p>
+                <div class="mt-3">
+                    <a href="@Url.Action("Registrar")" class="btn btn-success me-2">
+                        <i class="fas fa-plus-circle me-2"></i>Registrar Primera Compra
+                    </a>
+                    <button type="button" class="btn btn-outline-secondary" onclick="limpiarFiltros()">
+                        <i class="fas fa-redo me-2"></i>Ver Todas las Compras
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@if (Model.Any())
+{
+    <!-- Gráfico de Compras (Opcional - puede implementarse con Chart.js) -->
+    <div class="row g-4 mt-4">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white">
+                    <h6 class="mb-0">
+                        <i class="fas fa-chart-bar me-2"></i>Distribución por Fecha
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <canvas id="chartComprasPorFecha" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white">
+                    <h6 class="mb-0">
+                        <i class="fas fa-info-circle me-2"></i>Estadísticas del Período
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between mb-1">
+                            <small class="text-muted">Compra Máxima:</small>
+                            <strong class="text-danger">
+                                S/ @(Model.Any() ? Model.Max(c => c.CostoTotal).ToString("N2") : "0.00")
+                            </strong>
+                        </div>
+                        <div class="d-flex justify-content-between mb-1">
+                            <small class="text-muted">Compra Mínima:</small>
+                            <strong class="text-success">
+                                S/ @(Model.Any() ? Model.Min(c => c.CostoTotal).ToString("N2") : "0.00")
+                            </strong>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <small class="text-muted">Total de Productos Comprados:</small>
+                            <strong class="text-info">
+                                @Model.Sum(c => c.TotalProductos) productos
+                            </strong>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <div class="text-center">
+                        <small class="text-muted d-block mb-2">Acciones</small>
+                        <button type="button" class="btn btn-sm btn-outline-primary me-2" onclick="exportarExcel()">
+                            <i class="fas fa-file-excel me-1"></i>Exportar Excel
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="exportarPDF()">
+                            <i class="fas fa-file-pdf me-1"></i>Exportar PDF
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        // Funciones para rangos rápidos
+        function setRango(tipo) {
+            const form = document.getElementById('formFiltros');
+            const fechaInicio = form.querySelector('[name="fechaInicio"]');
+            const fechaFin = form.querySelector('[name="fechaFin"]');
+            const hoy = new Date();
+            
+            fechaFin.value = hoy.toISOString().split('T')[0];
+            
+            switch(tipo) {
+                case 'hoy':
+                    fechaInicio.value = hoy.toISOString().split('T')[0];
+                    break;
+                case 'semana':
+                    const inicioSemana = new Date(hoy);
+                    inicioSemana.setDate(hoy.getDate() - hoy.getDay());
+                    fechaInicio.value = inicioSemana.toISOString().split('T')[0];
+                    break;
+                case 'mes':
+                    const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+                    fechaInicio.value = inicioMes.toISOString().split('T')[0];
+                    break;
+                case 'trimestre':
+                    const inicioTrimestre = new Date(hoy);
+                    inicioTrimestre.setMonth(hoy.getMonth() - 3);
+                    fechaInicio.value = inicioTrimestre.toISOString().split('T')[0];
+                    break;
+                case 'anio':
+                    const inicioAnio = new Date(hoy.getFullYear(), 0, 1);
+                    fechaInicio.value = inicioAnio.toISOString().split('T')[0];
+                    break;
+            }
+            
+            form.submit();
+        }
+
+        // Limpiar filtros
+        function limpiarFiltros() {
+            const hoy = new Date();
+            const hace30Dias = new Date(hoy);
+            hace30Dias.setDate(hoy.getDate() - 30);
+            
+            const form = document.getElementById('formFiltros');
+            form.querySelector('[name="fechaInicio"]').value = hace30Dias.toISOString().split('T')[0];
+            form.querySelector('[name="fechaFin"]').value = hoy.toISOString().split('T')[0];
+            form.submit();
+        }
+
+        // Imprimir compra
+        function imprimirCompra(idCompra) {
+            window.open(`/Compra/Detalle/${idCompra}?print=true`, '_blank');
+        }
+
+        // Exportar a Excel (placeholder)
+        function exportarExcel() {
+            alert('Exportando a Excel...');
+            // TODO: Implementar exportación real
+        }
+
+        // Exportar a PDF (placeholder)
+        function exportarPDF() {
+            alert('Exportando a PDF...');
+            // TODO: Implementar exportación real
+        }
+
+        // Gráfico de compras por fecha (si hay datos)
+        @if (Model.Any())
+        {
+            <text>
+            document.addEventListener('DOMContentLoaded', function() {
+                const ctx = document.getElementById('chartComprasPorFecha');
+                if (ctx) {
+                    // Agrupar compras por fecha
+                    const comprasPorFecha = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                        Model.GroupBy(c => c.FechaCompra.Date)
+                             .OrderBy(g => g.Key)
+                             .Select(g => new { 
+                                 Fecha = g.Key.ToString("dd/MM"), 
+                                 Total = g.Sum(c => c.CostoTotal) 
+                             })
+                    ));
+
+                    // Aquí iría la implementación con Chart.js
+                    // Por ahora solo mostramos un mensaje
+                    console.log('Datos para gráfico:', comprasPorFecha);
+                }
+            });
+            </text>
+        }
+
+        // Notificación
+        function showNotification(type, message) {
+            const colors = {
+                success: '#10b981',
+                error: '#ef4444',
+                info: '#3b82f6'
+            };
+            
+            const toast = document.createElement('div');
+            toast.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: ${colors[type]};
+                color: white;
+                padding: 1rem 1.5rem;
+                border-radius: 0.5rem;
+                box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+                z-index: 9999;
+                animation: slideIn 0.3s ease;
+            `;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+
+    @* Incluir Chart.js si se desea implementar gráficos *@
+    @* <script src="https://cdn.jsdelivr.net/npm/chart.js"></script> *@
+}
+
+@section Styles {
+    <style>
+        @@keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @@keyframes slideOut {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+
+        .table tbody tr {
+            transition: all 0.2s;
+        }
+
+        .table tbody tr:hover {
+            background-color: #f8fafc;
+            transform: translateX(2px);
+        }
+
+        .btn-group-sm .btn {
+            padding: 0.25rem 0.5rem;
+        }
+    </style>
+}

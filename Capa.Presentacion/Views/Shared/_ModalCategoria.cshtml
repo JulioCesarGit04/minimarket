@@ -1,0 +1,315 @@
+﻿@model Capa.Dominio.Entidades.Categoria
+
+<!-- Modal para Gestión de Categorías -->
+<div class="modal fade" id="modalCategoria" tabindex="-1" aria-labelledby="modalCategoriaLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-gradient-primary text-white">
+                <h5 class="modal-title" id="modalCategoriaLabel">
+                    <i class="fas fa-folder-plus me-2"></i>
+                    <span id="tituloModal">Nueva Categoría</span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="formCategoria" autocomplete="off">
+                <div class="modal-body">
+                    <!-- ID oculto para edición -->
+                    <input type="hidden" id="idCategoria" name="IdCategoria" value="0" />
+
+                    <!-- Nombre de la Categoría -->
+                    <div class="mb-4">
+                        <label for="nombreCategoria" class="form-label fw-semibold">
+                            <i class="fas fa-tag text-primary me-1"></i>
+                            Nombre de la Categoría <span class="text-danger">*</span>
+                        </label>
+                        <input type="text"
+                               class="form-control form-control-lg"
+                               id="nombreCategoria"
+                               name="NombreCategoria"
+                               placeholder="Ej: Electrónica, Alimentos, Bebidas..."
+                               required
+                               maxlength="100" />
+                        <div class="form-text">
+                            <i class="fas fa-info-circle me-1"></i>
+                            Ingresa un nombre descriptivo para la categoría
+                        </div>
+                        <div class="invalid-feedback">
+                            Por favor, ingresa el nombre de la categoría
+                        </div>
+                    </div>
+
+                    <!-- Descripción (Opcional) -->
+                    <div class="mb-4">
+                        <label for="descripcionCategoria" class="form-label fw-semibold">
+                            <i class="fas fa-align-left text-primary me-1"></i>
+                            Descripción <span class="text-muted">(Opcional)</span>
+                        </label>
+                        <textarea class="form-control"
+                                  id="descripcionCategoria"
+                                  name="Descripcion"
+                                  rows="3"
+                                  placeholder="Describe brevemente esta categoría..."
+                                  maxlength="500"></textarea>
+                        <div class="form-text">
+                            <i class="fas fa-info-circle me-1"></i>
+                            Máximo 500 caracteres
+                        </div>
+                    </div>
+
+                    <!-- Estado -->
+                    <div class="mb-3">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   id="estadoCategoria"
+                                   name="Estado"
+                                   checked />
+                            <label class="form-check-label fw-semibold" for="estadoCategoria">
+                                <i class="fas fa-toggle-on text-success me-1"></i>
+                                Categoría Activa
+                            </label>
+                        </div>
+                        <small class="text-muted ms-4">
+                            Las categorías inactivas no estarán disponibles para productos nuevos
+                        </small>
+                    </div>
+
+                    <!-- Información adicional (solo visible en edición) -->
+                    <div id="infoAdicional" class="alert alert-info d-none" role="alert">
+                        <div class="d-flex align-items-start">
+                            <i class="fas fa-info-circle fa-lg me-2 mt-1"></i>
+                            <div>
+                                <strong>Información:</strong>
+                                <p class="mb-1 mt-2">
+                                    <i class="fas fa-boxes me-1"></i>
+                                    Productos en esta categoría: <span id="totalProductos" class="fw-bold">0</span>
+                                </p>
+                                <p class="mb-0">
+                                    <i class="fas fa-calendar me-1"></i>
+                                    Fecha de creación: <span id="fechaCreacion" class="fw-bold">-</span>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>Cancelar
+                    </button>
+                    <button type="button" class="btn btn-outline-warning me-auto d-none" id="btnLimpiar">
+                        <i class="fas fa-eraser me-1"></i>Limpiar
+                    </button>
+                    <button type="submit" class="btn btn-primary" id="btnGuardar">
+                        <i class="fas fa-save me-1"></i>
+                        <span id="textoBoton">Guardar Categoría</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Estilos adicionales -->
+<style>
+    .bg-gradient-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    #modalCategoria .form-control:focus,
+    #modalCategoria .form-select:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 0.25rem rgba(102, 126, 234, 0.25);
+    }
+
+    #modalCategoria .form-check-input:checked {
+        background-color: #667eea;
+        border-color: #667eea;
+    }
+
+    .modal-content {
+        border-radius: 15px;
+        overflow: hidden;
+    }
+
+    .form-control-lg {
+        font-size: 1.1rem;
+        padding: 0.75rem 1rem;
+    }
+</style>
+
+<!-- Scripts para el modal -->
+<script>
+    $(document).ready(function () {
+        // Evento para abrir modal en modo NUEVO
+        window.abrirModalNuevaCategoria = function() {
+            limpiarFormularioCategoria();
+            $('#tituloModal').text('Nueva Categoría');
+            $('#textoBoton').text('Guardar Categoría');
+            $('#infoAdicional').addClass('d-none');
+            $('#btnLimpiar').addClass('d-none');
+            $('#modalCategoria').modal('show');
+        };
+
+        // Evento para abrir modal en modo EDITAR
+        window.abrirModalEditarCategoria = function(id) {
+            limpiarFormularioCategoria();
+            $('#tituloModal').html('<i class="fas fa-edit me-2"></i>Editar Categoría');
+            $('#textoBoton').text('Actualizar Categoría');
+            $('#btnLimpiar').removeClass('d-none');
+
+            // Cargar datos de la categoría
+            $.ajax({
+                url: '@Url.Action("ObtenerCategoria", "Inventario")',
+                type: 'GET',
+                data: { id: id },
+                success: function(response) {
+                    if (response.success) {
+                        const categoria = response.data;
+                        $('#idCategoria').val(categoria.idCategoria);
+                        $('#nombreCategoria').val(categoria.nombreCategoria);
+                        $('#descripcionCategoria').val(categoria.descripcion || '');
+                        $('#estadoCategoria').prop('checked', categoria.estado);
+
+                        // Mostrar información adicional
+                        $('#totalProductos').text(categoria.totalProductos || 0);
+                        $('#fechaCreacion').text(formatearFecha(categoria.fechaCreacion));
+                        $('#infoAdicional').removeClass('d-none');
+
+                        $('#modalCategoria').modal('show');
+                    } else {
+                        mostrarError('No se pudo cargar la categoría');
+                    }
+                },
+                error: function() {
+                    mostrarError('Error al cargar la categoría');
+                }
+            });
+        };
+
+        // Evento de envío del formulario
+        $('#formCategoria').on('submit', function(e) {
+            e.preventDefault();
+
+            // Validar formulario
+            if (!this.checkValidity()) {
+                e.stopPropagation();
+                $(this).addClass('was-validated');
+                return;
+            }
+
+            const idCategoria = $('#idCategoria').val();
+            const esNuevo = idCategoria === '0';
+
+            const datos = {
+                IdCategoria: idCategoria,
+                NombreCategoria: $('#nombreCategoria').val().trim(),
+                Descripcion: $('#descripcionCategoria').val().trim(),
+                Estado: $('#estadoCategoria').is(':checked')
+            };
+
+            // Deshabilitar botón durante el guardado
+            const $btnGuardar = $('#btnGuardar');
+            const textoOriginal = $btnGuardar.html();
+            $btnGuardar.prop('disabled', true)
+                      .html('<span class="spinner-border spinner-border-sm me-1"></span>Guardando...');
+
+            // Enviar datos al servidor
+            $.ajax({
+                url: esNuevo ? '@Url.Action("CrearCategoria", "Inventario")' : '@Url.Action("ActualizarCategoria", "Inventario")',
+                type: 'POST',
+                data: datos,
+                success: function(response) {
+                    if (response.success) {
+                        $('#modalCategoria').modal('hide');
+
+                        Swal.fire({
+                            icon: 'success',
+                            title: esNuevo ? '¡Categoría creada!' : '¡Categoría actualizada!',
+                            text: response.message || 'La categoría se ha guardado correctamente',
+                            timer: 2000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            // Recargar la página o actualizar la tabla
+                            if (typeof actualizarTablaCategorias === 'function') {
+                                actualizarTablaCategorias();
+                            } else {
+                                location.reload();
+                            }
+                        });
+                    } else {
+                        mostrarError(response.message || 'No se pudo guardar la categoría');
+                    }
+                },
+                error: function(xhr) {
+                    const mensaje = xhr.responseJSON?.message || 'Ocurrió un error al guardar la categoría';
+                    mostrarError(mensaje);
+                },
+                complete: function() {
+                    $btnGuardar.prop('disabled', false).html(textoOriginal);
+                }
+            });
+        });
+
+        // Evento del botón limpiar
+        $('#btnLimpiar').on('click', function() {
+            const id = $('#idCategoria').val();
+            if (id !== '0') {
+                abrirModalEditarCategoria(id);
+            }
+        });
+
+        // Limpiar validación al cerrar el modal
+        $('#modalCategoria').on('hidden.bs.modal', function() {
+            limpiarFormularioCategoria();
+        });
+
+        // Contador de caracteres para descripción
+        $('#descripcionCategoria').on('input', function() {
+            const maxLength = 500;
+            const currentLength = $(this).val().length;
+            const remaining = maxLength - currentLength;
+
+            if (!$('#contadorCaracteres').length) {
+                $(this).after('<div id="contadorCaracteres" class="form-text text-end"></div>');
+            }
+
+            $('#contadorCaracteres').text(`${currentLength}/${maxLength} caracteres`);
+
+            if (remaining < 50) {
+                $('#contadorCaracteres').removeClass('text-muted').addClass('text-warning');
+            } else {
+                $('#contadorCaracteres').removeClass('text-warning').addClass('text-muted');
+            }
+        });
+    });
+
+    // Función para limpiar el formulario
+    function limpiarFormularioCategoria() {
+        $('#formCategoria')[0].reset();
+        $('#formCategoria').removeClass('was-validated');
+        $('#idCategoria').val('0');
+        $('#estadoCategoria').prop('checked', true);
+        $('#contadorCaracteres').remove();
+    }
+
+    // Función para mostrar errores
+    function mostrarError(mensaje) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Error',
+            text: mensaje,
+            confirmButtonColor: '#667eea'
+        });
+    }
+
+    // Función para formatear fecha
+    function formatearFecha(fecha) {
+        if (!fecha) return '-';
+        const date = new Date(fecha);
+        return date.toLocaleDateString('es-PE', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+        });
+    }
+</script>

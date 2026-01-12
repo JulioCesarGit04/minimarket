@@ -1,0 +1,681 @@
+﻿@{
+    ViewData["Title"] = "Registrar Compra";
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">
+            <i class="fas fa-truck me-2"></i>Registrar Compra
+        </h2>
+        <p class="text-muted mb-0">Ingrese los productos comprados al proveedor</p>
+    </div>
+    <a href="@Url.Action("Historial")" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-2"></i>Volver al Historial
+    </a>
+</div>
+
+<!-- Alertas -->
+<div id="alertContainer"></div>
+
+<!-- Formulario de Compra -->
+<div class="row g-4">
+    <!-- Columna Izquierda: Información General -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm sticky-top" style="top: 20px;">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-info-circle me-2"></i>Información General
+                </h5>
+            </div>
+            <div class="card-body">
+                <!-- Descripción -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold">
+                        <i class="fas fa-file-alt me-1"></i>Descripción de la Compra *
+                    </label>
+                    <textarea id="txtDescripcion"
+                              class="form-control"
+                              rows="3"
+                              placeholder="Ej: Compra de bebidas a Distribuidora XYZ"
+                              required></textarea>
+                    <small class="text-muted">Describa brevemente la compra</small>
+                </div>
+
+                <!-- Observaciones -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold">
+                        <i class="fas fa-comment me-1"></i>Observaciones (Opcional)
+                    </label>
+                    <textarea id="txtObservaciones"
+                              class="form-control"
+                              rows="2"
+                              placeholder="Notas adicionales..."></textarea>
+                </div>
+
+                <hr class="my-3">
+
+                <!-- Resumen -->
+                <div class="bg-light rounded p-3">
+                    <h6 class="mb-3">
+                        <i class="fas fa-calculator me-2"></i>Resumen
+                    </h6>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Productos:</span>
+                        <strong id="lblTotalProductos">0</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Unidades:</span>
+                        <strong id="lblTotalUnidades">0</strong>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between">
+                        <span class="fw-bold">TOTAL:</span>
+                        <span class="h4 mb-0 text-success" id="lblCostoTotal">S/ 0.00</span>
+                    </div>
+                </div>
+
+                <hr class="my-3">
+
+                <!-- Botones de Acción -->
+                <div class="d-grid gap-2">
+                    <button type="button"
+                            class="btn btn-success btn-lg"
+                            id="btnGuardarCompra"
+                            onclick="guardarCompra()"
+                            disabled>
+                        <i class="fas fa-save me-2"></i>
+                        <span class="fw-bold">GUARDAR COMPRA</span>
+                    </button>
+                    <button type="button"
+                            class="btn btn-outline-danger"
+                            onclick="cancelarCompra()">
+                        <i class="fas fa-times me-2"></i>Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Columna Derecha: Productos -->
+    <div class="col-lg-8">
+        <!-- Búsqueda de Productos -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-search me-2"></i>Buscar Producto
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <label class="form-label fw-bold">Nombre del Producto</label>
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text">
+                                <i class="fas fa-search"></i>
+                            </span>
+                            <input type="text"
+                                   id="txtBuscarProducto"
+                                   class="form-control"
+                                   placeholder="Buscar por nombre o código..."
+                                   autocomplete="off">
+                        </div>
+                        <!-- Lista de sugerencias -->
+                        <div id="listaSugerencias" class="list-group mt-2" style="display: none;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Producto Seleccionado (Formulario) -->
+        <div class="card border-0 shadow-sm mb-4" id="cardProductoSeleccionado" style="display: none;">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-box me-2"></i>Agregar Producto
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <!-- Información del producto -->
+                    <div class="col-md-12">
+                        <div class="alert alert-info mb-0">
+                            <strong id="lblProductoNombre">Producto</strong>
+                            <br>
+                            <small class="text-muted">
+                                Código: <span id="lblProductoCodigo">-</span>
+                            </small>
+                        </div>
+                    </div>
+
+                    <!-- Cantidad -->
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Cantidad *</label>
+                        <input type="number"
+                               id="txtCantidad"
+                               class="form-control form-control-lg text-center"
+                               step="0.01"
+                               min="0.01"
+                               placeholder="0.00"
+                               oninput="calcularSubtotal()">
+                        <small class="text-muted">Unidad: <span id="lblUnidadMedida">-</span></small>
+                    </div>
+
+                    <!-- Precio de Compra -->
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Precio Compra *</label>
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text">S/</span>
+                            <input type="number"
+                                   id="txtPrecioCompra"
+                                   class="form-control text-center"
+                                   step="0.01"
+                                   min="0"
+                                   placeholder="0.00"
+                                   oninput="calcularSubtotal()">
+                        </div>
+                    </div>
+
+                    <!-- Subtotal -->
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Subtotal</label>
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text">S/</span>
+                            <input type="text"
+                                   id="txtSubtotal"
+                                   class="form-control fw-bold text-center"
+                                   readonly
+                                   value="0.00">
+                        </div>
+                    </div>
+
+                    <!-- Fecha de Vencimiento (Opcional) -->
+                    <div class="col-md-12">
+                        <div class="card bg-light border-0">
+                            <div class="card-body">
+                                <div class="form-check form-switch mb-2">
+                                    <input class="form-check-input"
+                                           type="checkbox"
+                                           id="chkTieneVencimiento"
+                                           onchange="toggleFechaVencimiento()">
+                                    <label class="form-check-label fw-bold" for="chkTieneVencimiento">
+                                        <i class="fas fa-calendar-times me-1"></i>
+                                        Este producto tiene fecha de vencimiento
+                                    </label>
+                                </div>
+                                <div id="divFechaVencimiento" style="display: none;">
+                                    <label class="form-label small fw-bold">Fecha de Vencimiento</label>
+                                    <input type="date"
+                                           id="txtFechaVencimiento"
+                                           class="form-control"
+                                           min="@DateTime.Now.AddDays(1).ToString("yyyy-MM-dd")">
+                                    <small class="text-muted">
+                                        <i class="fas fa-info-circle me-1"></i>
+                                        Se creará un lote automáticamente
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Botón Agregar -->
+                    <div class="col-md-12">
+                        <button type="button"
+                                class="btn btn-primary btn-lg w-100"
+                                onclick="agregarProducto()">
+                            <i class="fas fa-plus-circle me-2"></i>
+                            Agregar Producto a la Compra
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Lista de Productos Agregados -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-list me-2"></i>Productos en la Compra
+                </h5>
+                <button type="button"
+                        class="btn btn-sm btn-outline-danger"
+                        onclick="limpiarListaProductos()"
+                        id="btnLimpiarLista"
+                        disabled>
+                    <i class="fas fa-trash me-1"></i>Limpiar Lista
+                </button>
+            </div>
+            <div class="card-body p-0">
+                <!-- Estado Vacío -->
+                <div id="estadoVacio" class="text-center py-5">
+                    <i class="fas fa-box-open fa-4x text-muted mb-3"></i>
+                    <h5 class="text-muted">No hay productos agregados</h5>
+                    <p class="text-muted mb-0">Busque y agregue productos a la compra</p>
+                </div>
+
+                <!-- Lista de productos -->
+                <div id="listaProductos" style="display: none;">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Producto</th>
+                                    <th class="text-center">Cantidad</th>
+                                    <th class="text-end">Precio</th>
+                                    <th class="text-end">Subtotal</th>
+                                    <th class="text-center">Vencimiento</th>
+                                    <th class="text-center">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyProductos">
+                                <!-- Se llena dinámicamente -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Estado global de la compra
+        let compraActual = {
+            idCompra: null,
+            productos: [],
+            costoTotal: 0
+        };
+
+        let productoSeleccionado = null;
+
+        // ==========================================
+        // BÚSQUEDA DE PRODUCTOS
+        // ==========================================
+        document.getElementById('txtBuscarProducto').addEventListener('input', function(e) {
+            const termino = e.target.value.trim();
+
+            if (termino.length < 2) {
+                document.getElementById('listaSugerencias').style.display = 'none';
+                return;
+            }
+
+            fetch(`/Compra/BuscarProductos?termino=${encodeURIComponent(termino)}`)
+                .then(response => response.json())
+                .then(productos => {
+                    mostrarSugerencias(productos);
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                });
+        });
+
+        function mostrarSugerencias(productos) {
+            const lista = document.getElementById('listaSugerencias');
+
+            if (!productos || productos.length === 0) {
+                lista.style.display = 'none';
+                return;
+            }
+
+            const html = productos.map(p => `
+                <a href="#" class="list-group-item list-group-item-action" onclick="seleccionarProducto(${p.idProducto}, '${p.nombreProducto}', '${p.codigoBarras}', '${p.unidadMedida}', ${p.precioCompra}); return false;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>${p.nombreProducto}</strong>
+                            <br>
+                            <small class="text-muted">Código: ${p.codigoBarras} | Stock: ${p.stockActual}</small>
+                        </div>
+                        <span class="badge bg-primary">S/ ${p.precioVenta.toFixed(2)}</span>
+                    </div>
+                </a>
+            `).join('');
+
+            lista.innerHTML = html;
+            lista.style.display = 'block';
+        }
+
+        function seleccionarProducto(id, nombre, codigo, unidad, precioCompra) {
+            productoSeleccionado = { id, nombre, codigo, unidad, precioCompra };
+
+            // Mostrar card del producto
+            document.getElementById('cardProductoSeleccionado').style.display = 'block';
+            document.getElementById('lblProductoNombre').textContent = nombre;
+            document.getElementById('lblProductoCodigo').textContent = codigo;
+            document.getElementById('lblUnidadMedida').textContent = unidad;
+            document.getElementById('txtPrecioCompra').value = precioCompra.toFixed(2);
+
+            // Limpiar búsqueda
+            document.getElementById('txtBuscarProducto').value = '';
+            document.getElementById('listaSugerencias').style.display = 'none';
+
+            // Focus en cantidad
+            document.getElementById('txtCantidad').focus();
+        }
+
+        // ==========================================
+        // CÁLCULOS
+        // ==========================================
+        function calcularSubtotal() {
+            const cantidad = parseFloat(document.getElementById('txtCantidad').value) || 0;
+            const precio = parseFloat(document.getElementById('txtPrecioCompra').value) || 0;
+            const subtotal = cantidad * precio;
+
+            document.getElementById('txtSubtotal').value = subtotal.toFixed(2);
+        }
+
+        function toggleFechaVencimiento() {
+            const checkbox = document.getElementById('chkTieneVencimiento');
+            const div = document.getElementById('divFechaVencimiento');
+            div.style.display = checkbox.checked ? 'block' : 'none';
+        }
+
+        // ==========================================
+        // AGREGAR PRODUCTO
+        // ==========================================
+        function agregarProducto() {
+            if (!productoSeleccionado) {
+                showAlert('warning', 'Debe seleccionar un producto');
+                return;
+            }
+
+            const cantidad = parseFloat(document.getElementById('txtCantidad').value);
+            const precio = parseFloat(document.getElementById('txtPrecioCompra').value);
+
+            if (!cantidad || cantidad <= 0) {
+                showAlert('warning', 'Ingrese una cantidad válida');
+                document.getElementById('txtCantidad').focus();
+                return;
+            }
+
+            if (!precio || precio < 0) {
+                showAlert('warning', 'Ingrese un precio válido');
+                document.getElementById('txtPrecioCompra').focus();
+                return;
+            }
+
+            const tieneVencimiento = document.getElementById('chkTieneVencimiento').checked;
+            let fechaVencimiento = null;
+
+            if (tieneVencimiento) {
+                fechaVencimiento = document.getElementById('txtFechaVencimiento').value;
+                if (!fechaVencimiento) {
+                    showAlert('warning', 'Ingrese la fecha de vencimiento');
+                    document.getElementById('txtFechaVencimiento').focus();
+                    return;
+                }
+            }
+
+            const producto = {
+                idProducto: productoSeleccionado.id,
+                nombre: productoSeleccionado.nombre,
+                codigo: productoSeleccionado.codigo,
+                unidad: productoSeleccionado.unidad,
+                cantidad: cantidad,
+                precioCompra: precio,
+                subtotal: cantidad * precio,
+                fechaVencimiento: fechaVencimiento
+            };
+
+            compraActual.productos.push(producto);
+            actualizarListaProductos();
+            limpiarFormularioProducto();
+            showAlert('success', 'Producto agregado a la compra', 2000);
+        }
+
+        function actualizarListaProductos() {
+            const tbody = document.getElementById('tbodyProductos');
+            const estadoVacio = document.getElementById('estadoVacio');
+            const listaProductos = document.getElementById('listaProductos');
+
+            if (compraActual.productos.length === 0) {
+                estadoVacio.style.display = 'block';
+                listaProductos.style.display = 'none';
+                document.getElementById('btnLimpiarLista').disabled = true;
+                document.getElementById('btnGuardarCompra').disabled = true;
+                return;
+            }
+
+            estadoVacio.style.display = 'none';
+            listaProductos.style.display = 'block';
+            document.getElementById('btnLimpiarLista').disabled = false;
+            document.getElementById('btnGuardarCompra').disabled = false;
+
+            const html = compraActual.productos.map((p, index) => `
+                <tr>
+                    <td>
+                        <strong>${p.nombre}</strong>
+                        <br>
+                        <small class="text-muted">${p.codigo}</small>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge bg-info">${p.cantidad.toFixed(2)} ${p.unidad}</span>
+                    </td>
+                    <td class="text-end">S/ ${p.precioCompra.toFixed(2)}</td>
+                    <td class="text-end">
+                        <strong class="text-success">S/ ${p.subtotal.toFixed(2)}</strong>
+                    </td>
+                    <td class="text-center">
+                        ${p.fechaVencimiento ?
+                            `<span class="badge bg-warning">
+                                <i class="fas fa-calendar-times me-1"></i>
+                                ${new Date(p.fechaVencimiento).toLocaleDateString()}
+                            </span>` :
+                            '<span class="text-muted">N/A</span>'}
+                    </td>
+                    <td class="text-center">
+                        <button type="button"
+                                class="btn btn-sm btn-outline-danger"
+                                onclick="eliminarProducto(${index})"
+                                title="Eliminar">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+
+            tbody.innerHTML = html;
+
+            // Actualizar resumen
+            actualizarResumen();
+        }
+
+        function actualizarResumen() {
+            const totalProductos = compraActual.productos.length;
+            const totalUnidades = compraActual.productos.reduce((sum, p) => sum + p.cantidad, 0);
+            const costoTotal = compraActual.productos.reduce((sum, p) => sum + p.subtotal, 0);
+
+            document.getElementById('lblTotalProductos').textContent = totalProductos;
+            document.getElementById('lblTotalUnidades').textContent = totalUnidades.toFixed(2);
+            document.getElementById('lblCostoTotal').textContent = `S/ ${costoTotal.toFixed(2)}`;
+
+            compraActual.costoTotal = costoTotal;
+        }
+
+        function eliminarProducto(index) {
+            if (confirm('¿Eliminar este producto de la compra?')) {
+                compraActual.productos.splice(index, 1);
+                actualizarListaProductos();
+                showAlert('info', 'Producto eliminado');
+            }
+        }
+
+        function limpiarListaProductos() {
+            if (confirm('¿Está seguro de limpiar toda la lista de productos?')) {
+                compraActual.productos = [];
+                actualizarListaProductos();
+                showAlert('info', 'Lista limpiada');
+            }
+        }
+
+        function limpiarFormularioProducto() {
+            document.getElementById('cardProductoSeleccionado').style.display = 'none';
+            document.getElementById('txtCantidad').value = '';
+            document.getElementById('txtPrecioCompra').value = '';
+            document.getElementById('txtSubtotal').value = '0.00';
+            document.getElementById('chkTieneVencimiento').checked = false;
+            document.getElementById('divFechaVencimiento').style.display = 'none';
+            document.getElementById('txtFechaVencimiento').value = '';
+            productoSeleccionado = null;
+            document.getElementById('txtBuscarProducto').focus();
+        }
+
+        // ==========================================
+        // GUARDAR COMPRA
+        // ==========================================
+        async function guardarCompra() {
+            const descripcion = document.getElementById('txtDescripcion').value.trim();
+            const observaciones = document.getElementById('txtObservaciones').value.trim();
+
+            if (!descripcion) {
+                showAlert('warning', 'Ingrese una descripción para la compra');
+                document.getElementById('txtDescripcion').focus();
+                return;
+            }
+
+            if (compraActual.productos.length === 0) {
+                showAlert('warning', 'Agregue al menos un producto');
+                return;
+            }
+
+            const btnGuardar = document.getElementById('btnGuardarCompra');
+            btnGuardar.disabled = true;
+            btnGuardar.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Guardando...';
+
+            try {
+                // 1. Iniciar compra
+                const responseCompra = await fetch('/Compra/IniciarCompra', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ descripcion, observaciones })
+                });
+
+                const dataCompra = await responseCompra.json();
+
+                if (!dataCompra.success) {
+                    throw new Error(dataCompra.mensaje);
+                }
+
+                compraActual.idCompra = dataCompra.idCompra;
+
+                // 2. Agregar productos
+                for (const producto of compraActual.productos) {
+                    const responseProducto = await fetch('/Compra/AgregarProducto', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            idCompra: compraActual.idCompra,
+                            idProducto: producto.idProducto,
+                            cantidad: producto.cantidad,
+                            precioCompra: producto.precioCompra,
+                            fechaVencimiento: producto.fechaVencimiento
+                        })
+                    });
+
+                    const dataProducto = await responseProducto.json();
+
+                    if (!dataProducto.success) {
+                        throw new Error(`Error en ${producto.nombre}: ${dataProducto.mensaje}`);
+                    }
+                }
+
+                // Éxito
+                showAlert('success', 'Compra registrada exitosamente');
+                setTimeout(() => {
+                    window.location.href = '/Compra/Detalle/' + compraActual.idCompra;
+                }, 1500);
+
+            } catch (error) {
+                showAlert('error', error.message);
+                btnGuardar.disabled = false;
+                btnGuardar.innerHTML = '<i class="fas fa-save me-2"></i><span class="fw-bold">GUARDAR COMPRA</span>';
+            }
+        }
+
+        function cancelarCompra() {
+            if (compraActual.productos.length > 0) {
+                if (confirm('¿Está seguro de cancelar? Se perderán todos los productos agregados.')) {
+                    window.location.href = '/Compra/Historial';
+                }
+            } else {
+                window.location.href = '/Compra/Historial';
+            }
+        }
+
+        // ==========================================
+        // UTILIDADES
+        // ==========================================
+        function showAlert(type, message, duration = 3000) {
+            const colors = {
+                success: 'alert-success',
+                error: 'alert-danger',
+                warning: 'alert-warning',
+                info: 'alert-info'
+            };
+
+            const icons = {
+                success: 'fa-check-circle',
+                error: 'fa-exclamation-circle',
+                warning: 'fa-exclamation-triangle',
+                info: 'fa-info-circle'
+            };
+
+            const alert = document.createElement('div');
+            alert.className = `alert ${colors[type]} alert-dismissible fade show`;
+            alert.innerHTML = `
+                <i class="fas ${icons[type]} me-2"></i>
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+
+            document.getElementById('alertContainer').appendChild(alert);
+
+            setTimeout(() => {
+                alert.remove();
+            }, duration);
+        }
+
+        // Cerrar sugerencias al hacer clic fuera
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('#txtBuscarProducto') && !e.target.closest('#listaSugerencias')) {
+                document.getElementById('listaSugerencias').style.display = 'none';
+            }
+        });
+    </script>
+}
+
+@section Styles {
+    <style>
+        .sticky-top {
+            position: sticky;
+            top: 20px;
+            z-index: 100;
+        }
+
+        #listaSugerencias {
+            position: absolute;
+            z-index: 1000;
+            width: 100%;
+            max-height: 300px;
+            overflow-y: auto;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .list-group-item {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+            .list-group-item:hover {
+                background-color: #f8fafc;
+                transform: translateX(5px);
+            }
+
+        .table tbody tr {
+            transition: all 0.2s;
+        }
+
+            .table tbody tr:hover {
+                background-color: #f8fafc;
+            }
+    </style>
+}

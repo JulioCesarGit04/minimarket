@@ -1,0 +1,93 @@
+﻿@model dynamic
+@{
+    ViewData["Title"] = "Cerrar Caja";
+}
+
+@if (Model == null)
+{
+    <div class="container py-5">
+        <div class="alert alert-danger">
+            <i class="fas fa-exclamation-triangle me-2"></i>
+            No se encontró información de la caja.
+            <a href="@Url.Action("Index")" class="btn btn-sm btn-primary ms-3">Volver</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="card shadow">
+                    <div class="card-header bg-danger text-white">
+                        <h4 class="mb-0"><i class="fas fa-lock me-2"></i>Cierre de Caja</h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            <strong>Atención:</strong> Una vez cerrada la caja, no podrá realizar más ventas hasta abrirla nuevamente.
+                        </div>
+
+                        <h5 class="mb-3">Información de la Caja</h5>
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <div class="card bg-light">
+                                    <div class="card-body">
+                                        <small class="text-muted d-block mb-1">
+                                            <i class="fas fa-dollar-sign me-1"></i>Monto Inicial
+                                        </small>
+                                        <h4 class="mb-0 text-success">S/ @(((decimal)Model.MontoInicial).ToString("F2"))</h4>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card bg-light">
+                                    <div class="card-body">
+                                        <small class="text-muted d-block mb-1">
+                                            <i class="fas fa-calendar-alt me-1"></i>Fecha de Apertura
+                                        </small>
+                                        <h6 class="mb-0">@(((DateTime)Model.FechaApertura).ToString("dd/MM/yyyy HH:mm"))</h6>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-info">
+                            <h6 class="mb-2">
+                                <i class="fas fa-calculator me-2"></i>Al cerrar la caja, el sistema calculará automáticamente:
+                            </h6>
+                            <ul class="mb-0">
+                                <li>Total de ventas realizadas durante el turno</li>
+                                <li>Ganancia total generada</li>
+                                <li>Monto final en caja (Monto Inicial + Ventas)</li>
+                            </ul>
+                        </div>
+
+                        <div class="alert alert-secondary mt-3">
+                            <i class="fas fa-info-circle me-2"></i>
+                            <strong>Nota:</strong> Podrá ver el resumen detallado del cierre en la siguiente pantalla.
+                        </div>
+                    </div>
+                    <div class="card-footer bg-light">
+                        <form asp-action="Cerrar" method="post">
+                            <input type="hidden" name="idCaja" value="@Model.IdCaja" />
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <a href="@Url.Action("Index")" class="btn btn-secondary w-100">
+                                        <i class="fas fa-arrow-left me-2"></i>Volver
+                                    </a>
+                                </div>
+                                <div class="col-6">
+                                    <button type="submit" class="btn btn-danger w-100"
+                                            onclick="return confirm('¿Está seguro de cerrar la caja?\n\nEsta acción calculará automáticamente:\n• Total de ventas\n• Ganancia generada\n• Monto final')">
+                                        <i class="fas fa-lock me-2"></i>Cerrar Caja
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}

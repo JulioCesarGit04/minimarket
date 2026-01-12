@@ -1,0 +1,274 @@
+﻿@model Capa.Dominio.Entidades.Producto
+@{
+    ViewData["Title"] = "Nuevo Producto";
+    var categorias = ViewBag.Categorias as List<Capa.Dominio.Entidades.Categoria> ?? new List<Capa.Dominio.Entidades.Categoria>();
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <!-- Encabezado -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="mb-1">
+                    <i class="fas fa-plus-circle me-2"></i>Nuevo Producto
+                </h2>
+                <p class="text-muted mb-0">Complete los datos del producto</p>
+            </div>
+            <a href="@Url.Action("Productos")" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Volver
+            </a>
+        </div>
+
+        <form asp-action="CrearProducto" method="post" id="formProducto">
+            @Html.AntiForgeryToken()
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-info-circle me-2"></i>Información del Producto
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    
+                    <!-- Código de Barras y Nombre -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label asp-for="CodigoBarras" class="form-label fw-bold">
+                                <i class="fas fa-barcode me-1"></i>Código de Barras *
+                            </label>
+                            <input asp-for="CodigoBarras" 
+                                   class="form-control form-control-lg" 
+                                   placeholder="7501234567890"
+                                   required
+                                   autofocus>
+                            <span asp-validation-for="CodigoBarras" class="text-danger small"></span>
+                            <small class="text-muted">Escanee o ingrese manualmente</small>
+                        </div>
+                        <div class="col-md-8">
+                            <label asp-for="NombreProducto" class="form-label fw-bold">
+                                <i class="fas fa-tag me-1"></i>Nombre del Producto *
+                            </label>
+                            <input asp-for="NombreProducto" 
+                                   class="form-control form-control-lg" 
+                                   placeholder="Ej: Coca Cola 500ml"
+                                   required>
+                            <span asp-validation-for="NombreProducto" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <!-- Categoría y Unidad de Medida -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="IdCategoria" class="form-label fw-bold">
+                                <i class="fas fa-folder me-1"></i>Categoría *
+                            </label>
+                            <select asp-for="IdCategoria" class="form-select" required>
+                                <option value="">-- Seleccione una categoría --</option>
+                                @foreach (var cat in categorias)
+                                {
+                                    <option value="@cat.IdCategoria">@cat.NombreCategoria</option>
+                                }
+                            </select>
+                            <span asp-validation-for="IdCategoria" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="UnidadMedida" class="form-label fw-bold">
+                                <i class="fas fa-balance-scale me-1"></i>Unidad de Medida *
+                            </label>
+                            <select asp-for="UnidadMedida" class="form-select" required>
+                                <option value="">-- Seleccione --</option>
+                                <option value="Unidad">📦 Unidad</option>
+                                <option value="Kg">⚖️ Kilogramo (Kg)</option>
+                                <option value="Litro">🧃 Litro</option>
+                                <option value="Pack">📦 Pack</option>
+                                <option value="Caja">📦 Caja</option>
+                                <option value="Docena">📦 Docena</option>
+                            </select>
+                            <span asp-validation-for="UnidadMedida" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <!-- Precios -->
+                    <h6 class="mb-3">
+                        <i class="fas fa-dollar-sign me-2"></i>Precios
+                    </h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label asp-for="PrecioCompra" class="form-label fw-bold">
+                                Precio de Compra *
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text">S/</span>
+                                <input asp-for="PrecioCompra" 
+                                       type="number" 
+                                       step="0.01" 
+                                       min="0"
+                                       class="form-control" 
+                                       placeholder="0.00"
+                                       id="txtPrecioCompra"
+                                       oninput="calcularMargen()"
+                                       required>
+                            </div>
+                            <span asp-validation-for="PrecioCompra" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="PrecioVenta" class="form-label fw-bold">
+                                Precio de Venta *
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text">S/</span>
+                                <input asp-for="PrecioVenta" 
+                                       type="number" 
+                                       step="0.01" 
+                                       min="0"
+                                       class="form-control" 
+                                       placeholder="0.00"
+                                       id="txtPrecioVenta"
+                                       oninput="calcularMargen()"
+                                       required>
+                            </div>
+                            <span asp-validation-for="PrecioVenta" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">
+                                <i class="fas fa-chart-line me-1"></i>Margen de Ganancia
+                            </label>
+                            <div class="input-group">
+                                <input type="text" 
+                                       id="txtMargen" 
+                                       class="form-control" 
+                                       readonly
+                                       placeholder="0.00">
+                                <span class="input-group-text">%</span>
+                            </div>
+                            <small class="text-muted">Calculado automáticamente</small>
+                        </div>
+                    </div>
+
+                    <!-- Ganancia unitaria -->
+                    <div class="alert alert-info mb-3" id="alertGanancia" style="display: none;">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Ganancia por unidad:</strong> S/ <span id="lblGanancia">0.00</span>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <!-- Stock -->
+                    <h6 class="mb-3">
+                        <i class="fas fa-warehouse me-2"></i>Control de Stock
+                    </h6>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="StockActual" class="form-label fw-bold">
+                                Stock Inicial
+                            </label>
+                            <input asp-for="StockActual" 
+                                   type="number" 
+                                   step="0.01" 
+                                   min="0"
+                                   class="form-control" 
+                                   value="0"
+                                   placeholder="0.00">
+                            <span asp-validation-for="StockActual" class="text-danger small"></span>
+                            <small class="text-muted">Puede dejarlo en 0 y agregarlo luego con una compra</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="StockMinimo" class="form-label fw-bold">
+                                Stock Mínimo (Alerta) *
+                            </label>
+                            <input asp-for="StockMinimo" 
+                                   type="number" 
+                                   step="0.01" 
+                                   min="0"
+                                   class="form-control" 
+                                   placeholder="0.00"
+                                   required>
+                            <span asp-validation-for="StockMinimo" class="text-danger small"></span>
+                            <small class="text-muted">Se generará alerta cuando llegue a este nivel</small>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Nota:</strong> Si el producto tiene fecha de vencimiento, deberá registrarlo mediante una compra para crear el lote correspondiente.
+                    </div>
+                </div>
+
+                <div class="card-footer bg-light">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <a href="@Url.Action("Productos")" class="btn btn-secondary w-100">
+                                <i class="fas fa-times me-2"></i>Cancelar
+                            </a>
+                        </div>
+                        <div class="col-md-6">
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="fas fa-save me-2"></i>Guardar Producto
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function calcularMargen() {
+            const precioCompra = parseFloat(document.getElementById('txtPrecioCompra').value) || 0;
+            const precioVenta = parseFloat(document.getElementById('txtPrecioVenta').value) || 0;
+
+            if (precioCompra > 0 && precioVenta > 0) {
+                const margen = ((precioVenta - precioCompra) / precioCompra * 100);
+                const ganancia = precioVenta - precioCompra;
+
+                document.getElementById('txtMargen').value = margen.toFixed(2);
+                document.getElementById('lblGanancia').textContent = ganancia.toFixed(2);
+                document.getElementById('alertGanancia').style.display = 'block';
+
+                const inputMargen = document.getElementById('txtMargen');
+                inputMargen.classList.remove('border-success', 'border-warning', 'border-danger');
+
+                if (margen < 10) {
+                    inputMargen.classList.add('border-danger');
+                } else if (margen < 20) {
+                    inputMargen.classList.add('border-warning');
+                } else {
+                    inputMargen.classList.add('border-success');
+                }
+            } else {
+                document.getElementById('txtMargen').value = '';
+                document.getElementById('alertGanancia').style.display = 'none';
+            }
+        }
+
+        document.getElementById('formProducto').addEventListener('submit', function(e) {
+            const precioCompra = parseFloat(document.getElementById('txtPrecioCompra').value) || 0;
+            const precioVenta = parseFloat(document.getElementById('txtPrecioVenta').value) || 0;
+
+            if (precioVenta <= precioCompra) {
+                e.preventDefault();
+                alert('⚠️ El precio de venta debe ser mayor al precio de compra');
+            }
+        });
+    </script>
+}
+
+@section Styles {
+    <style>
+        .border-success {
+            border: 2px solid #10b981 !important;
+        }
+
+        .border-warning {
+            border: 2px solid #f59e0b !important;
+        }
+
+        .border-danger {
+            border: 2px solid #ef4444 !important;
+        }
+    </style>
+}

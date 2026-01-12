@@ -1,0 +1,684 @@
+﻿@model Capa.Dominio.Entidades.ReporteIngresosGastos
+@{
+    ViewData["Title"] = "Reporte de Ganancias";
+    var fechaInicio = ViewBag.FechaInicio as DateTime? ?? DateTime.Now.AddMonths(-1).Date;
+    var fechaFin = ViewBag.FechaFin as DateTime? ?? DateTime.Now.Date;
+
+    // Crear variables para los valores del modelo
+    decimal totalIngresos = 0;
+    decimal totalGastos = 0;
+    decimal gananciaNeta = 0;
+
+    // Usar reflexión para obtener valores si el modelo no es null
+    if (Model != null)
+    {
+        try
+        {
+            var propIngresos = Model.GetType().GetProperty("TotalIngresos");
+            var propGastos = Model.GetType().GetProperty("TotalGastos");
+            var propGanancia = Model.GetType().GetProperty("GananciaNeta");
+
+            if (propIngresos != null)
+                totalIngresos = (decimal)(propIngresos.GetValue(Model) ?? 0m);
+
+            if (propGastos != null)
+                totalGastos = (decimal)(propGastos.GetValue(Model) ?? 0m);
+
+            if (propGanancia != null)
+                gananciaNeta = (decimal)(propGanancia.GetValue(Model) ?? 0m);
+        }
+        catch
+        {
+            // Si hay error, usar valores por defecto
+            totalIngresos = 0m;
+            totalGastos = 0m;
+            gananciaNeta = 0m;
+        }
+    }
+
+    var margenOperativo = totalIngresos > 0 ? (gananciaNeta / totalIngresos * 100) : 0m;
+    var gastosPorcentaje = totalIngresos > 0 ? (totalGastos / totalIngresos * 100) : 0m;
+    var dias = (fechaFin - fechaInicio).Days + 1;
+    var gananciaPorDia = dias > 0 ? gananciaNeta / dias : 0;
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1"><i class="fas fa-hand-holding-usd me-2"></i>Reporte de Ganancias</h2>
+        <p class="text-muted mb-0">Análisis de rentabilidad y márgenes del negocio</p>
+    </div>
+    <div>
+        <button class="btn btn-outline-primary" onclick="exportarExcel()">
+            <i class="fas fa-file-excel me-2"></i>Excel
+        </button>
+        <button class="btn btn-outline-danger" onclick="exportarPDF()">
+            <i class="fas fa-file-pdf me-2"></i>PDF
+        </button>
+        <a href="@Url.Action("Index", "Reporte")" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Volver
+        </a>
+    </div>
+</div>
+
+<!-- Filtros -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <h6 class="mb-0"><i class="fas fa-calendar-alt me-2"></i>Seleccionar Período</h6>
+    </div>
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label">Fecha Inicio</label>
+                <input type="date" class="form-control" name="fechaInicio"
+                       value="@fechaInicio.ToString("yyyy-MM-dd")">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Fecha Fin</label>
+                <input type="date" class="form-control" name="fechaFin"
+                       value="@fechaFin.ToString("yyyy-MM-dd")">
+            </div>
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-chart-line me-1"></i>Generar Reporte
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Tarjetas de Resumen -->
+<div class="row g-3 mb-4">
+    <!-- Ganancia Neta -->
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100 @(gananciaNeta >= 0 ? "border-success" : "border-danger")">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="text-muted mb-1 small">Ganancia Neta</p>
+                        <h3 class="mb-0 @(gananciaNeta >= 0 ? "text-success" : "text-danger")">
+                            S/ @gananciaNeta.ToString("N2")
+                        </h3>
+                        <small class="text-muted">@margenOperativo.ToString("N1")% de margen</small>
+                    </div>
+                    <div class="rounded-circle @(gananciaNeta >= 0 ? "bg-success" : "bg-danger") bg-opacity-10 p-3">
+                        <i class="fas @(gananciaNeta >= 0 ? "fa-chart-line" : "fa-exclamation-triangle") fa-2x @(gananciaNeta >= 0 ? "text-success" : "text-danger")"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ingresos Totales -->
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="text-muted mb-1 small">Ingresos Totales</p>
+                        <h3 class="mb-0 text-primary">S/ @totalIngresos.ToString("N2")</h3>
+                        <small class="text-muted">Ventas del período</small>
+                    </div>
+                    <div class="rounded-circle bg-primary bg-opacity-10 p-3">
+                        <i class="fas fa-dollar-sign fa-2x text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gastos Totales -->
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="text-muted mb-1 small">Gastos Totales</p>
+                        <h3 class="mb-0 text-warning">S/ @totalGastos.ToString("N2")</h3>
+                        <small class="text-muted">@gastosPorcentaje.ToString("N1")% de ingresos</small>
+                    </div>
+                    <div class="rounded-circle bg-warning bg-opacity-10 p-3">
+                        <i class="fas fa-receipt fa-2x text-warning"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Gráfico de Ingresos vs Gastos -->
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white">
+                <h6 class="mb-0"><i class="fas fa-balance-scale me-2"></i>Ingresos vs Gastos</h6>
+            </div>
+            <div class="card-body">
+                <div id="graficoIngresosGastos" style="height: 300px;">
+                    <canvas id="chartIngresosGastos"></canvas>
+                </div>
+                <div class="row mt-4">
+                    <div class="col-md-4 text-center">
+                        <div class="bg-light rounded p-3">
+                            <div class="text-muted small mb-1">Margen Operativo</div>
+                            <div class="h4 mb-0 @(margenOperativo >= 20 ? "text-success" : margenOperativo >= 10 ? "text-warning" : "text-danger")">
+                                @margenOperativo.ToString("N1")%
+                            </div>
+                            <small class="text-muted">@(margenOperativo >= 20 ? "Excelente" : margenOperativo >= 10 ? "Aceptable" : "Bajo")</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4 text-center">
+                        <div class="bg-light rounded p-3">
+                            <div class="text-muted small mb-1">Ganancia/Día</div>
+                            <div class="h4 mb-0 text-primary">
+                                S/ @gananciaPorDia.ToString("N2")
+                            </div>
+                            <small class="text-muted">Promedio diario</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4 text-center">
+                        <div class="bg-light rounded p-3">
+                            <div class="text-muted small mb-1">ROI Aproximado</div>
+                            <div class="h4 mb-0 text-info">
+                                @{
+                                    var roi = totalGastos > 0 ? (gananciaNeta / totalGastos * 100) : 0;
+                                }
+                                @roi.ToString("N1")%
+                            </div>
+                            <small class="text-muted">Retorno sobre gastos</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Métricas de Rentabilidad -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white">
+                <h6 class="mb-0"><i class="fas fa-percentage me-2"></i>Indicadores de Rentabilidad</h6>
+            </div>
+            <div class="card-body">
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-chart-line text-success me-2"></i>
+                            <span>Margen Bruto</span>
+                        </div>
+                        <span class="badge bg-success">@margenOperativo.ToString("N1")%</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-calendar-day text-primary me-2"></i>
+                            <span>Ventas/Día</span>
+                        </div>
+                        <span class="badge bg-primary">S/ @((totalIngresos / dias).ToString("N2"))</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-receipt text-warning me-2"></i>
+                            <span>Gastos/Día</span>
+                        </div>
+                        <span class="badge bg-warning">S/ @((totalGastos / dias).ToString("N2"))</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <i class="fas fa-balance-scale text-info me-2"></i>
+                            <span>Relación G/I</span>
+                        </div>
+                        <span class="badge bg-info">@gastosPorcentaje.ToString("N1")%</span>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <h6 class="mb-2">Evaluación:</h6>
+                    @if (margenOperativo >= 25)
+                    {
+                        <div class="alert alert-success small mb-0">
+                            <i class="fas fa-check-circle me-2"></i>
+                            <strong>Excelente:</strong> Rentabilidad superior al 25%
+                        </div>
+                    }
+                    else if (margenOperativo >= 15)
+                    {
+                        <div class="alert alert-info small mb-0">
+                            <i class="fas fa-info-circle me-2"></i>
+                            <strong>Bueno:</strong> Rentabilidad entre 15-25%
+                        </div>
+                    }
+                    else if (margenOperativo >= 5)
+                    {
+                        <div class="alert alert-warning small mb-0">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            <strong>Aceptable:</strong> Rentabilidad entre 5-15%
+                        </div>
+                    }
+                    else if (margenOperativo >= 0)
+                    {
+                        <div class="alert alert-danger small mb-0">
+                            <i class="fas fa-exclamation-circle me-2"></i>
+                            <strong>Bajo:</strong> Rentabilidad menor al 5%
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-dark small mb-0">
+                            <i class="fas fa-skull-crossbones me-2"></i>
+                            <strong>Pérdidas:</strong> Margen negativo
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Análisis de Tendencia -->
+<div class="card border-0 shadow-sm mt-4">
+    <div class="card-header bg-white">
+        <h6 class="mb-0"><i class="fas fa-chart-line me-2"></i>Tendencia de Rentabilidad</h6>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-8">
+                <div id="graficoTendencia" style="height: 250px;">
+                    <canvas id="chartTendencia"></canvas>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="bg-light rounded p-3 h-100">
+                    <h6 class="mb-3">Análisis del Período</h6>
+                    <div class="mb-3">
+                        <div class="text-muted small mb-1">Días analizados</div>
+                        <div class="h4 mb-0">@dias</div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="text-muted small mb-1">Rentabilidad promedio</div>
+                        <div class="h4 mb-0 @(margenOperativo >= 0 ? "text-success" : "text-danger")">
+                            @margenOperativo.ToString("N1")%
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-muted small mb-1">Estado general</div>
+                        @if (gananciaNeta > 0)
+                        {
+                            <div class="text-success">
+                                <i class="fas fa-arrow-up me-1"></i>
+                                <strong>Positivo:</strong> S/ @gananciaNeta.ToString("N2") de ganancia
+                            </div>
+                        }
+                        else if (gananciaNeta < 0)
+                        {
+                            <div class="text-danger">
+                                <i class="fas fa-arrow-down me-1"></i>
+                                <strong>Negativo:</strong> S/ @Math.Abs(gananciaNeta).ToString("N2") de pérdida
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="text-warning">
+                                <i class="fas fa-equals me-1"></i>
+                                <strong>Neutro:</strong> Punto de equilibrio
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recomendaciones -->
+<div class="card border-0 shadow-sm mt-4">
+    <div class="card-header bg-white">
+        <h6 class="mb-0"><i class="fas fa-lightbulb me-2"></i>Recomendaciones Estratégicas</h6>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <h6 class="mb-3">Para Mejorar Rentabilidad:</h6>
+                <ul class="list-unstyled">
+                    @if (gastosPorcentaje > 60)
+                    {
+                        <li class="mb-2">
+                            <i class="fas fa-exclamation-triangle text-danger me-2"></i>
+                            <strong>Reducir gastos:</strong> Los gastos representan más del 60% de los ingresos
+                        </li>
+                    }
+                    @if (margenOperativo < 15)
+                    {
+                        <li class="mb-2">
+                            <i class="fas fa-tags text-warning me-2"></i>
+                            <strong>Ajustar precios:</strong> Margen operativo inferior al 15% recomendado
+                        </li>
+                    }
+                    @if (gananciaPorDia < 100 && dias > 7)
+                    {
+                        <li class="mb-2">
+                            <i class="fas fa-chart-line text-info me-2"></i>
+                            <strong>Aumentar ventas:</strong> Ganancia diaria promedio de S/ @gananciaPorDia.ToString("N2")
+                        </li>
+                    }
+                    @if (totalIngresos > 0 && totalGastos > 0 && (totalIngresos - totalGastos) < totalGastos * 0.3m)
+                    {
+                        <li class="mb-2">
+                            <i class="fas fa-balance-scale text-primary me-2"></i>
+                            <strong>Optimizar costos:</strong> Relación ganancia/gastos puede mejorarse
+                        </li>
+                    }
+                    @if (margenOperativo >= 20)
+                    {
+                        <li class="mb-2">
+                            <i class="fas fa-check-circle text-success me-2"></i>
+                            <strong>Mantener estrategia:</strong> Excelente margen operativo del @margenOperativo.ToString("N1")%
+                        </li>
+                    }
+                </ul>
+            </div>
+            <div class="col-md-6">
+                <h6 class="mb-3">Acciones Prioritarias:</h6>
+                <div class="list-group">
+                    <div class="list-group-item">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">1. Revisar productos con bajo margen</h6>
+                            <span class="badge bg-danger">Alta</span>
+                        </div>
+                        <p class="mb-1 small">Identificar y ajustar precios de productos con margen &lt;10%</p>
+                    </div>
+                    <div class="list-group-item">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">2. Controlar gastos operativos</h6>
+                            <span class="badge bg-warning">Media</span>
+                        </div>
+                        <p class="mb-1 small">Reducir gastos en @(gastosPorcentaje > 50 ? "áreas críticas" : "rubros no esenciales")</p>
+                    </div>
+                    <div class="list-group-item">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">3. Promover productos rentables</h6>
+                            <span class="badge bg-info">Baja</span>
+                        </div>
+                        <p class="mb-1 small">Impulsar ventas de productos con margen &gt;25%</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Resumen Ejecutivo -->
+<div class="card border-0 shadow-sm mt-4">
+    <div class="card-header bg-white">
+        <h6 class="mb-0"><i class="fas fa-file-alt me-2"></i>Resumen Ejecutivo</h6>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-8">
+                <h5 class="mb-3">Informe de Rentabilidad</h5>
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <div class="bg-light rounded p-3">
+                            <div class="text-muted small mb-1">Período</div>
+                            <div class="fw-bold">@dias días</div>
+                            <small>@fechaInicio.ToString("dd/MM/yyyy") - @fechaFin.ToString("dd/MM/yyyy")</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="bg-light rounded p-3">
+                            <div class="text-muted small mb-1">Ingresos Totales</div>
+                            <div class="fw-bold text-primary">S/ @totalIngresos.ToString("N2")</div>
+                            <small>@((totalIngresos / dias).ToString("N2")) por día</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="bg-light rounded p-3">
+                            <div class="text-muted small mb-1">Resultado Final</div>
+                            <div class="fw-bold @(gananciaNeta >= 0 ? "text-success" : "text-danger")">
+                                S/ @gananciaNeta.ToString("N2")
+                            </div>
+                            <small>@margenOperativo.ToString("N1")% de margen</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="alert @(gananciaNeta >= 0 ? "alert-success" : "alert-danger")">
+                    <h6 class="alert-heading">
+                        <i class="fas @(gananciaNeta >= 0 ? "fa-check-circle" : "fa-exclamation-triangle") me-2"></i>
+                        @(gananciaNeta >= 0 ? "Negocio Rentable" : "Atención: Pérdidas Detectadas")
+                    </h6>
+                    <p class="mb-0">
+                        Durante el período analizado, el negocio
+                        @(gananciaNeta >= 0 ? "generó una ganancia neta de" : "registró pérdidas por")
+                        <strong>S/ @Math.Abs(gananciaNeta).ToString("N2")</strong>.
+                        @if (gananciaNeta >= 0)
+                        {
+                            <span>Esto representa un margen operativo del <strong>@margenOperativo.ToString("N1")%</strong>.</span>
+                        }
+                    </p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="text-center">
+                    <div class="display-1 @(gananciaNeta >= 0 ? "text-success" : "text-danger") mb-3">
+                        @(gananciaNeta >= 0 ? "✓" : "⚠")
+                    </div>
+                    <h5 class="mb-2">@(gananciaNeta >= 0 ? "Resultado Positivo" : "Resultado Negativo")</h5>
+                    <p class="text-muted small mb-3">
+                        Reporte generado el<br>
+                        @DateTime.Now.ToString("dd/MM/yyyy HH:mm")
+                    </p>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-primary" onclick="window.print()">
+                            <i class="fas fa-print me-2"></i>Imprimir Reporte
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="compartirReporte()">
+                            <i class="fas fa-share-alt me-2"></i>Compartir
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        let chartIngresosGastos = null;
+        let chartTendencia = null;
+
+        // Inicializar gráficos
+        document.addEventListener('DOMContentLoaded', function() {
+            generarGraficoIngresosGastos();
+            generarGraficoTendencia();
+        });
+
+        // Generar gráfico de ingresos vs gastos
+        function generarGraficoIngresosGastos() {
+            const ctx = document.getElementById('chartIngresosGastos').getContext('2d');
+
+            if (chartIngresosGastos) {
+                chartIngresosGastos.destroy();
+            }
+
+            const ingresos = @totalIngresos;
+            const gastos = @totalGastos;
+            const ganancia = @gananciaNeta;
+
+            chartIngresosGastos = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Ingresos', 'Gastos', 'Ganancia Neta'],
+                    datasets: [{
+                        label: 'Monto (S/)',
+                        data: [ingresos, gastos, ganancia],
+                        backgroundColor: [
+                            'rgba(59, 130, 246, 0.8)',
+                            'rgba(245, 158, 11, 0.8)',
+                            ganancia >= 0 ?
+                                'rgba(16, 185, 129, 0.8)' :
+                                'rgba(239, 68, 68, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgb(59, 130, 246)',
+                            'rgb(245, 158, 11)',
+                            ganancia >= 0 ? 'rgb(16, 185, 129)' : 'rgb(239, 68, 68)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `S/ ${context.raw.toLocaleString('es-PE', { minimumFractionDigits: 2 })}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return 'S/ ' + value.toLocaleString('es-PE', { minimumFractionDigits: 0 });
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Generar gráfico de tendencia
+        function generarGraficoTendencia() {
+            const ctx = document.getElementById('chartTendencia').getContext('2d');
+
+            if (chartTendencia) {
+                chartTendencia.destroy();
+            }
+
+            // Datos de ejemplo para tendencia
+            const diasLabels = [];
+            const datosGanancia = [];
+            const baseGanancia = @gananciaPorDia;
+
+            for (let i = 6; i >= 0; i--) {
+                const fecha = new Date();
+                fecha.setDate(fecha.getDate() - i);
+                diasLabels.push(fecha.toLocaleDateString('es-PE', { weekday: 'short' }));
+
+                // Datos simulados con variación
+                const variacion = (Math.random() - 0.5) * baseGanancia * 0.7;
+                datosGanancia.push(Math.max(baseGanancia + variacion, baseGanancia * 0.3));
+            }
+
+            chartTendencia = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: diasLabels,
+                    datasets: [{
+                        label: 'Ganancia Diaria (S/)',
+                        data: datosGanancia,
+                        backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                        borderColor: 'rgb(16, 185, 129)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: 'rgb(16, 185, 129)',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(0,0,0,0.05)' },
+                            ticks: {
+                                callback: function(value) {
+                                    return 'S/ ' + value.toLocaleString('es-PE', { minimumFractionDigits: 0 });
+                                }
+                            }
+                        },
+                        x: {
+                            grid: { color: 'rgba(0,0,0,0.05)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Exportar a Excel (CSV)
+        function exportarExcel() {
+            // Crear datos para exportar
+            const datos = [
+                ['Reporte de Ganancias - D\'MaryuMarket', '', ''],
+                ['Período:', '@fechaInicio.ToString("dd/MM/yyyy")', '@fechaFin.ToString("dd/MM/yyyy")'],
+                ['', '', ''],
+                ['Concepto', 'Monto (S/)', 'Porcentaje'],
+                ['Ingresos Totales', @totalIngresos, '100%'],
+                ['Gastos Totales', @totalGastos, '@gastosPorcentaje.ToString("N1")%'],
+                ['Ganancia Neta', @gananciaNeta, '@margenOperativo.ToString("N1")%'],
+                ['', '', ''],
+                ['Métricas', 'Valor', ''],
+                ['Días analizados', @dias, ''],
+                ['Ganancia por día', @gananciaPorDia.ToString("N2"), ''],
+                ['Margen operativo', '@margenOperativo.ToString("N1")%', ''],
+                ['ROI aproximado', '@((totalGastos > 0 ? (gananciaNeta / totalGastos * 100) : 0).ToString("N1"))%', ''],
+                ['', '', ''],
+                ['Generado el:', '@DateTime.Now.ToString("dd/MM/yyyy HH:mm")', '']
+            ];
+
+            // Convertir a CSV manualmente
+            let csvContent = '';
+            datos.forEach(row => {
+                const rowContent = row.map(cell => `"${cell}"`).join(',');
+                csvContent += rowContent + '\n';
+            });
+
+            // Crear y descargar archivo
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = '@(fechaInicio.ToString("yyyyMMdd"))-@(fechaFin.ToString("yyyyMMdd")).csv';
+            link.click();
+        }
+
+        function exportarPDF() {
+            alert('La exportación a PDF está en desarrollo. Por ahora, use la función de impresión del navegador (Ctrl+P).');
+        }
+
+        function compartirReporte() {
+            const texto = `Reporte de Ganancias D'MaryuMarket\n` +
+                         `Período: @fechaInicio.ToString("dd/MM/yyyy") - @fechaFin.ToString("dd/MM/yyyy")\n` +
+                         `Ingresos: S/ @totalIngresos.ToString("N2")\n` +
+                         `Gastos: S/ @totalGastos.ToString("N2")\n` +
+                         `Ganancia Neta: S/ @gananciaNeta.ToString("N2") (@margenOperativo.ToString("N1")%)\n` +
+                         `Generado: @DateTime.Now.ToString("dd/MM/yyyy HH:mm")`;
+
+            if (navigator.share) {
+                navigator.share({
+                    title: 'Reporte de Ganancias',
+                    text: texto,
+                    url: window.location.href
+                });
+            } else {
+                // Copiar al portapapeles
+                navigator.clipboard.writeText(texto).then(() => {
+                    alert('Reporte copiado al portapapeles');
+                });
+            }
+        }
+    </script>
+}

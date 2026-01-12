@@ -1,0 +1,804 @@
+﻿@model dynamic
+@{
+    ViewData["Title"] = "Reporte de Ventas";
+    var periodo = ViewBag.Periodo as string ?? "diario";
+    var fecha = ViewBag.Fecha as DateTime? ?? DateTime.Now.Date;
+    var fechaInicio = ViewBag.FechaInicio as DateTime?;
+    var fechaFin = ViewBag.FechaFin as DateTime?;
+    var anio = ViewBag.Anio as int? ?? DateTime.Now.Year;
+    var mes = ViewBag.Mes as int? ?? DateTime.Now.Month;
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1"><i class="fas fa-dollar-sign me-2"></i>Reporte de Ventas</h2>
+        <p class="text-muted mb-0">Análisis detallado de ventas por período</p>
+    </div>
+    <div>
+        <button class="btn btn-outline-primary" onclick="window.print()">
+            <i class="fas fa-print me-2"></i>Imprimir
+        </button>
+        <a href="@Url.Action("Index", "Reporte")" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Volver
+        </a>
+    </div>
+</div>
+
+<!-- Selector de Período -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <h6 class="mb-0"><i class="fas fa-calendar-alt me-2"></i>Seleccionar Período</h6>
+    </div>
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label">Tipo de Reporte</label>
+                <select class="form-select" id="selectPeriodo" onchange="cambiarPeriodo()">
+                    @{
+                        var opciones = new[]
+                        {
+                                        new { Valor = "diario", Texto = "Ventas Diarias" },
+                                        new { Valor = "semanal", Texto = "Ventas Semanales" },
+                                        new { Valor = "mensual", Texto = "Ventas Mensuales" }
+                                        };
+                    }
+
+                    @foreach (var opcion in opciones)
+                    {
+                        <option value="@opcion.Valor" selected="@(periodo == opcion.Valor)">
+                            @opcion.Texto
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <!-- Filtros para Diario -->
+            <div class="col-md-3" id="filtroDiario" style="@(periodo == "diario" ? "display:block;" : "display:none;")">
+                <label class="form-label">Fecha</label>
+                <input type="date" class="form-control" id="fechaDiario" 
+                       value="@fecha.ToString("yyyy-MM-dd")">
+            </div>
+
+            <!-- Filtros para Semanal -->
+            <div class="col-md-3" id="filtroSemanal" style="@(periodo == "semanal" ? "display:block;" : "display:none;")">
+                <label class="form-label">Semana Inicio</label>
+                <input type="date" class="form-control" id="fechaSemanal" 
+                       value="@(fechaInicio?.ToString("yyyy-MM-dd") ?? DateTime.Now.AddDays(-(int)DateTime.Now.DayOfWeek).ToString("yyyy-MM-dd"))">
+            </div>
+
+            <!-- Filtros para Mensual -->
+            <div class="col-md-2" id="filtroMensualAnio" style="@(periodo == "mensual" ? "display:block;" : "display:none;")">
+                <label class="form-label">Año</label>
+                <select class="form-select" id="anioMensual">
+                    @for (int y = 2020; y <= DateTime.Now.Year + 1; y++)
+                    {
+                        <option value="@y" selected="@(y == anio)">@y</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2" id="filtroMensualMes" style="@(periodo == "mensual" ? "display:block;" : "display:none;")">
+                <label class="form-label">Mes</label>
+                <select class="form-select" id="mesMensual">
+                    @for (int m = 1; m <= 12; m++)
+                    {
+                        var nombreMes = new DateTime(2000, m, 1).ToString("MMMM", System.Globalization.CultureInfo.CreateSpecificCulture("es"));
+                        if (m == mes)
+                        {
+                            <option value="@m" selected>@nombreMes</option>
+                        }
+                        else
+                        {
+                            <option value="@m">@nombreMes</option>
+                        }
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <button class="btn btn-primary w-100" onclick="cargarReporte()">
+                    <i class="fas fa-search me-1"></i>Generar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tarjetas de Resumen -->
+<div class="row g-3 mb-4">
+    <!-- Total Ventas -->
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="text-muted mb-1 small">Total Ventas</p>
+                        <h3 class="mb-0 text-primary">
+                            @if (Model != null && Model.ContainsKey("totalVentas"))
+                            {
+                                <text>S/ @Convert.ToDecimal(Model["totalVentas"]).ToString("N2")</text>
+                            }
+                            else
+                            {
+                                <text>S/ 0.00</text>
+                            }
+                        </h3>
+                        <small class="text-muted" id="resumenVentas">-</small>
+                    </div>
+                    <div class="rounded-circle bg-primary bg-opacity-10 p-3">
+                        <i class="fas fa-shopping-cart fa-2x text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ganancias -->
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="text-muted mb-1 small">Ganancias</p>
+                        <h3 class="mb-0 text-success">
+                            @if (Model != null && Model.ContainsKey("totalGanancias"))
+                            {
+                                <text>S/ @Convert.ToDecimal(Model["totalGanancias"]).ToString("N2")</text>
+                            }
+                            else
+                            {
+                                <text>S/ 0.00</text>
+                            }
+                        </h3>
+                        <small class="text-muted" id="resumenGanancias">-</small>
+                    </div>
+                    <div class="rounded-circle bg-success bg-opacity-10 p-3">
+                        <i class="fas fa-chart-line fa-2x text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Número de Ventas -->
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="text-muted mb-1 small">N° Transacciones</p>
+                        <h3 class="mb-0 text-info">
+                            @if (Model != null && Model.ContainsKey("numeroVentas"))
+                            {
+                                @Model["numeroVentas"]
+                            }
+                            else
+                            {
+                                <text>0</text>
+                            }
+                        </h3>
+                        <small class="text-muted" id="resumenTransacciones">-</small>
+                    </div>
+                    <div class="rounded-circle bg-info bg-opacity-10 p-3">
+                        <i class="fas fa-receipt fa-2x text-info"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ticket Promedio -->
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <p class="text-muted mb-1 small">Ticket Promedio</p>
+                        <h3 class="mb-0 text-warning">
+                            @if (Model != null && Model.ContainsKey("ticketPromedio"))
+                            {
+                                <text>S/ @Convert.ToDecimal(Model["ticketPromedio"]).ToString("N2")</text>
+                            }
+                            else
+                            {
+                                <text>S/ 0.00</text>
+                            }
+                        </h3>
+                        <small class="text-muted" id="resumenTicket">-</small>
+                    </div>
+                    <div class="rounded-circle bg-warning bg-opacity-10 p-3">
+                        <i class="fas fa-ticket-alt fa-2x text-warning"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Gráfico y Tabla -->
+<div class="row g-4">
+    <!-- Gráfico -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white">
+                <h6 class="mb-0"><i class="fas fa-chart-line me-2"></i>Evolución de Ventas</h6>
+            </div>
+            <div class="card-body">
+                <div id="graficoVentas" style="height: 300px;">
+                    <div class="text-center py-5">
+                        <i class="fas fa-chart-bar fa-4x text-muted mb-3"></i>
+                        <p class="text-muted">Seleccione un período para ver el gráfico</p>
+                        <button class="btn btn-primary" onclick="generarGrafico()">
+                            <i class="fas fa-chart-bar me-2"></i>Generar Gráfico
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Métricas Adicionales -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white">
+                <h6 class="mb-0"><i class="fas fa-percentage me-2"></i>Métricas de Rentabilidad</h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-6">
+                        <div class="bg-light rounded p-3 text-center">
+                            <div class="text-muted small mb-1">Margen Operativo</div>
+                            <div class="h4 mb-0 text-success">
+                                @if (Model != null && Model.ContainsKey("margenOperativo"))
+                                {
+                                    <text>@Convert.ToDecimal(Model["margenOperativo"]).ToString("N1")%</text>
+                                }
+                                else
+                                {
+                                    <text>0.0%</text>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="bg-light rounded p-3 text-center">
+                            <div class="text-muted small mb-1">Ventas por Hora</div>
+                            <div class="h4 mb-0 text-primary" id="metricVentasHora">S/ 0.00</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="bg-light rounded p-3 text-center">
+                            <div class="text-muted small mb-1">Productos/Venta</div>
+                            <div class="h4 mb-0 text-info" id="metricProductosVenta">0.0</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="bg-light rounded p-3 text-center">
+                            <div class="text-muted small mb-1">Hora Pico</div>
+                            <div class="h4 mb-0 text-warning" id="metricHoraPico">--:--</div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="my-4">
+
+                <!-- Tipo de Pago -->
+                <div>
+                    <h6 class="mb-3">Distribución por Tipo de Pago</h6>
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span>Efectivo</span>
+                                <span id="porcentajeEfectivo">0%</span>
+                            </div>
+                            <div class="progress" style="height: 8px;">
+                                <div class="progress-bar bg-success" id="barraEfectivo" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span>Digital (Yape/Plin)</span>
+                                <span id="porcentajeDigital">0%</span>
+                            </div>
+                            <div class="progress" style="height: 8px;">
+                                <div class="progress-bar bg-primary" id="barraDigital" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabla de Ventas Detalladas -->
+<div class="card border-0 shadow-sm mt-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h6 class="mb-0"><i class="fas fa-table me-2"></i>Detalle de Ventas</h6>
+        <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-primary" onclick="exportarExcel()">
+                <i class="fas fa-file-excel me-1"></i>Excel
+            </button>
+            <button class="btn btn-outline-danger" onclick="exportarPDF()">
+                <i class="fas fa-file-pdf me-1"></i>PDF
+            </button>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" id="tablaVentas">
+                <thead class="table-light">
+                    <tr>
+                        <th>Fecha/Hora</th>
+                        <th>Venta #</th>
+                        <th>Productos</th>
+                        <th class="text-end">Total Ventas</th>
+                        <th class="text-end">Ganancia</th>
+                        <th>Cliente</th>
+                        <th>Tipo Pago</th>
+                        <th class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model != null && Model.ContainsKey("ventas"))
+                    {
+                        var ventas = Model["ventas"] as IEnumerable<dynamic>;
+                        if (ventas != null && ventas.Any())
+                        {
+                            foreach (var venta in ventas)
+                            {
+                                <tr>
+                                    <td>@Convert.ToDateTime(venta.FechaVenta).ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>#@venta.IdVenta</td>
+                                    <td>
+                                        <span class="badge bg-info">@venta.TotalProductos items</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <strong class="text-primary">S/ @Convert.ToDecimal(venta.Total).ToString("N2")</strong>
+                                    </td>
+                                    <td class="text-end">
+                                        <span class="text-success">S/ @Convert.ToDecimal(venta.Ganancia).ToString("N2")</span>
+                                        <br>
+                                        <small class="text-muted">
+                                            (@((venta.Total > 0 ? (venta.Ganancia / venta.Total * 100) : 0).ToString("N1"))%)
+                                        </small>
+                                    </td>
+                                    <td>
+                                        @if (!string.IsNullOrEmpty(venta.NombreCliente?.ToString()))
+                                        {
+                                            <span class="badge bg-warning">@venta.NombreCliente</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">-</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (venta.TipoPago == "Contado")
+                                        {
+                                            <span class="badge bg-success">
+                                                <i class="fas fa-money-bill-wave me-1"></i>Efectivo
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-primary">
+                                                <i class="fas fa-mobile-alt me-1"></i>Digital
+                                            </span>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        <button class="btn btn-sm btn-outline-primary" onclick="verDetalleVenta(@venta.IdVenta)">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="8" class="text-center py-4">
+                                    <i class="fas fa-inbox fa-2x text-muted mb-3"></i>
+                                    <p class="text-muted mb-0">No hay ventas en el período seleccionado</p>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center py-4">
+                                <i class="fas fa-filter fa-2x text-muted mb-3"></i>
+                                <p class="text-muted mb-0">Seleccione un período para ver las ventas</p>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                @if (Model != null && Model.ContainsKey("ventas"))
+                {
+                    var ventas = Model["ventas"] as IEnumerable<dynamic>;
+                    if (ventas != null && ventas.Any())
+                    {
+                        <tfoot class="table-light">
+                            <tr>
+                                <th colspan="3" class="text-end">TOTALES:</th>
+                                <th class="text-end">S/ @(ventas.Sum(v => Convert.ToDecimal(v.Total)).ToString("N2"))</th>
+                                <th class="text-end">S/ @(ventas.Sum(v => Convert.ToDecimal(v.Ganancia)).ToString("N2"))</th>
+                                <th colspan="3"></th>
+                            </tr>
+                        </tfoot>
+                    }
+                }
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Filtros Avanzados (Acordeón) -->
+<div class="card border-0 shadow-sm mt-4">
+    <div class="card-header bg-white">
+        <button class="btn btn-link text-decoration-none w-100 text-start" 
+                data-bs-toggle="collapse" data-bs-target="#filtrosAvanzados">
+            <i class="fas fa-sliders-h me-2"></i>Filtros Avanzados
+            <i class="fas fa-chevron-down float-end"></i>
+        </button>
+    </div>
+    <div class="collapse" id="filtrosAvanzados">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Tipo de Pago</label>
+                    <select class="form-select" id="filtroTipoPago">
+                        <option value="">Todos</option>
+                        <option value="Contado">Efectivo</option>
+                        <option value="Billetera Digital">Digital</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Cliente</label>
+                    <select class="form-select" id="filtroCliente">
+                        <option value="">Todos</option>
+                        <option value="conCliente">Con Cliente</option>
+                        <option value="sinCliente">Sin Cliente</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Monto Mínimo</label>
+                    <input type="number" class="form-control" id="filtroMontoMin" placeholder="0.00" step="0.01">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Monto Máximo</label>
+                    <input type="number" class="form-control" id="filtroMontoMax" placeholder="10000.00" step="0.01">
+                </div>
+                <div class="col-md-12 text-end">
+                    <button class="btn btn-secondary" onclick="limpiarFiltros()">
+                        <i class="fas fa-times me-1"></i>Limpiar Filtros
+                    </button>
+                    <button class="btn btn-primary" onclick="aplicarFiltrosAvanzados()">
+                        <i class="fas fa-filter me-1"></i>Aplicar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Detalle de Venta -->
+<div class="modal fade" id="modalDetalleVenta" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-receipt me-2"></i>Detalle de Venta
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detalleVentaContent">
+                <!-- Cargado dinámicamente -->
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        let grafico = null;
+
+        // Cambiar visibilidad de filtros según período
+        function cambiarPeriodo() {
+            const periodo = document.getElementById('selectPeriodo').value;
+            
+            document.getElementById('filtroDiario').style.display = 'none';
+            document.getElementById('filtroSemanal').style.display = 'none';
+            document.getElementById('filtroMensualAnio').style.display = 'none';
+            document.getElementById('filtroMensualMes').style.display = 'none';
+
+            if (periodo === 'diario') {
+                document.getElementById('filtroDiario').style.display = 'block';
+            } else if (periodo === 'semanal') {
+                document.getElementById('filtroSemanal').style.display = 'block';
+            } else if (periodo === 'mensual') {
+                document.getElementById('filtroMensualAnio').style.display = 'block';
+                document.getElementById('filtroMensualMes').style.display = 'block';
+            }
+        }
+
+        // Cargar reporte según filtros
+        function cargarReporte() {
+            const periodo = document.getElementById('selectPeriodo').value;
+            let url = '@Url.Action("Ventas", "Reporte")';
+
+            if (periodo === 'diario') {
+                const fecha = document.getElementById('fechaDiario').value;
+                url += `?periodo=diario&fecha=${fecha}`;
+            } else if (periodo === 'semanal') {
+                const fechaInicio = document.getElementById('fechaSemanal').value;
+                url += `?periodo=semanal&fecha=${fechaInicio}`;
+            } else if (periodo === 'mensual') {
+                const anio = document.getElementById('anioMensual').value;
+                const mes = document.getElementById('mesMensual').value;
+                url += `?periodo=mensual&anio=${anio}&mes=${mes}`;
+            }
+
+            window.location.href = url;
+        }
+
+        // Generar gráfico (ejemplo con datos simulados)
+        function generarGrafico() {
+            const ctx = document.createElement('canvas');
+            const container = document.getElementById('graficoVentas');
+            container.innerHTML = '';
+            container.appendChild(ctx);
+
+            // Destruir gráfico anterior si existe
+            if (grafico) {
+                grafico.destroy();
+            }
+
+            // Datos de ejemplo
+            const datos = {
+                labels: ['8:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'],
+                datasets: [{
+                    label: 'Ventas (S/)',
+                    data: [1200, 1900, 3000, 2500, 2200, 3000, 1800],
+                    backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                    borderColor: 'rgb(59, 130, 246)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.4
+                }, {
+                    label: 'Ganancias (S/)',
+                    data: [360, 570, 900, 750, 660, 900, 540],
+                    backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                    borderColor: 'rgb(16, 185, 129)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.4
+                }]
+            };
+
+            grafico = new Chart(ctx, {
+                type: 'line',
+                data: datos,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return 'S/ ' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Actualizar métricas secundarias
+            actualizarMetricasSecundarias();
+        }
+
+        // Actualizar métricas secundarias
+        function actualizarMetricasSecundarias() {
+            // Simular cálculos
+            const ventasTotales = @(Model != null && Model.ContainsKey("totalVentas") ? Convert.ToDecimal(Model["totalVentas"]) : 0);
+            const ventasDiarias = ventasTotales / 10; // Simulación
+            const productosPorVenta = 3.2; // Simulación
+            const horaPico = '14:00'; // Simulación
+            const efectivoPorcentaje = 65; // Simulación
+            const digitalPorcentaje = 35; // Simulación
+
+            document.getElementById('metricVentasHora').textContent = `S/ ${ventasDiarias.toFixed(2)}`;
+            document.getElementById('metricProductosVenta').textContent = productosPorVenta.toFixed(1);
+            document.getElementById('metricHoraPico').textContent = horaPico;
+            
+            document.getElementById('porcentajeEfectivo').textContent = `${efectivoPorcentaje}%`;
+            document.getElementById('barraEfectivo').style.width = `${efectivoPorcentaje}%`;
+            document.getElementById('porcentajeDigital').textContent = `${digitalPorcentaje}%`;
+            document.getElementById('barraDigital').style.width = `${digitalPorcentaje}%`;
+
+            // Actualizar resúmenes
+            const periodo = document.getElementById('selectPeriodo').value;
+            let periodoTexto = '';
+            switch(periodo) {
+                case 'diario': periodoTexto = 'del día'; break;
+                case 'semanal': periodoTexto = 'de la semana'; break;
+                case 'mensual': periodoTexto = 'del mes'; break;
+            }
+            
+            document.getElementById('resumenVentas').textContent = `Ventas totales ${periodoTexto}`;
+            document.getElementById('resumenGanancias').textContent = `Ganancias ${periodoTexto}`;
+            document.getElementById('resumenTransacciones').textContent = `Transacciones ${periodoTexto}`;
+            document.getElementById('resumenTicket').textContent = `Promedio por venta`;
+        }
+
+        // Ver detalle de venta
+        function verDetalleVenta(idVenta) {
+            // Implementar AJAX para cargar detalle
+            fetch(`/Venta/ObtenerDetalle?idVenta=${idVenta}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        const detalle = data.detalle;
+                        let html = `
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <p><strong>Venta #</strong>: ${detalle.idVenta}</p>
+                                    <p><strong>Fecha:</strong> ${new Date(detalle.fechaVenta).toLocaleString()}</p>
+                                    <p><strong>Total:</strong> S/ ${detalle.total.toFixed(2)}</p>
+                                </div>
+                                <div class="col-md-6">
+                                    <p><strong>Tipo Pago:</strong> ${detalle.tipoPago}</p>
+                                    <p><strong>Cliente:</strong> ${detalle.nombreCliente || 'No registrado'}</p>
+                                    <p><strong>Boleta:</strong> ${detalle.numeroBoleta || 'No generada'}</p>
+                                </div>
+                            </div>
+                            <hr>
+                            <h6>Productos:</h6>
+                            <div class="table-responsive">
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Producto</th>
+                                            <th class="text-end">Cantidad</th>
+                                            <th class="text-end">Precio</th>
+                                            <th class="text-end">Subtotal</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>`;
+
+                        detalle.productos.forEach(p => {
+                            html += `
+                                <tr>
+                                    <td>${p.nombreProducto}</td>
+                                    <td class="text-end">${p.cantidad}</td>
+                                    <td class="text-end">S/ ${p.precioUnitario.toFixed(2)}</td>
+                                    <td class="text-end">S/ ${p.subTotal.toFixed(2)}</td>
+                                </tr>`;
+                        });
+
+                        html += `
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="text-end mt-3">
+                                <button class="btn btn-primary" onclick="imprimirBoleta(${detalle.idBoleta})">
+                                    <i class="fas fa-print me-1"></i>Imprimir Boleta
+                                </button>
+                            </div>`;
+
+                        document.getElementById('detalleVentaContent').innerHTML = html;
+                        const modal = new bootstrap.Modal(document.getElementById('modalDetalleVenta'));
+                        modal.show();
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Error al cargar detalle de venta');
+                });
+        }
+
+        // Filtrar tabla
+        function aplicarFiltrosAvanzados() {
+            const tipoPago = document.getElementById('filtroTipoPago').value;
+            const cliente = document.getElementById('filtroCliente').value;
+            const montoMin = parseFloat(document.getElementById('filtroMontoMin').value) || 0;
+            const montoMax = parseFloat(document.getElementById('filtroMontoMax').value) || Infinity;
+
+            const filas = document.querySelectorAll('#tablaVentas tbody tr');
+            let visibleCount = 0;
+
+            filas.forEach(fila => {
+                if (fila.cells.length < 7) return; // Saltar filas vacías
+
+                const tipoPagoFila = fila.cells[6].textContent.includes('Efectivo') ? 'Contado' : 'Billetera Digital';
+                const tieneCliente = !fila.cells[5].querySelector('.text-muted');
+                const monto = parseFloat(fila.cells[3].textContent.replace(/[^0-9.]/g, ''));
+
+                let visible = true;
+
+                if (tipoPago && tipoPagoFila !== tipoPago) visible = false;
+                if (cliente === 'conCliente' && !tieneCliente) visible = false;
+                if (cliente === 'sinCliente' && tieneCliente) visible = false;
+                if (monto < montoMin || monto > montoMax) visible = false;
+
+                fila.style.display = visible ? '' : 'none';
+                if (visible) visibleCount++;
+            });
+
+            // Mostrar mensaje si no hay resultados
+            const cuerpo = document.querySelector('#tablaVentas tbody');
+            let mensaje = cuerpo.querySelector('.sin-resultados');
+            if (visibleCount === 0 && !mensaje) {
+                mensaje = document.createElement('tr');
+                mensaje.className = 'sin-resultados';
+                mensaje.innerHTML = `
+                    <td colspan="8" class="text-center py-4">
+                        <i class="fas fa-filter fa-2x text-muted mb-3"></i>
+                        <p class="text-muted mb-0">No hay resultados con los filtros aplicados</p>
+                    </td>`;
+                cuerpo.appendChild(mensaje);
+            } else if (visibleCount > 0 && mensaje) {
+                mensaje.remove();
+            }
+        }
+
+        function limpiarFiltros() {
+            document.getElementById('filtroTipoPago').value = '';
+            document.getElementById('filtroCliente').value = '';
+            document.getElementById('filtroMontoMin').value = '';
+            document.getElementById('filtroMontoMax').value = '';
+            
+            const filas = document.querySelectorAll('#tablaVentas tbody tr');
+            filas.forEach(fila => {
+                fila.style.display = '';
+            });
+            
+            const mensaje = document.querySelector('.sin-resultados');
+            if (mensaje) mensaje.remove();
+        }
+
+        // Exportar funciones (placeholders)
+        function exportarExcel() {
+            alert('Exportando a Excel...');
+            // Implementar con SheetJS
+        }
+
+        function exportarPDF() {
+            alert('Exportando a PDF...');
+            // Implementar con jsPDF
+        }
+
+        function imprimirBoleta(idBoleta) {
+            window.open(`/Venta/ImprimirBoleta?idBoleta=${idBoleta}`, '_blank');
+        }
+
+        // Inicializar
+        document.addEventListener('DOMContentLoaded', function() {
+            // Generar gráfico si hay datos
+            @if (Model != null && Model.ContainsKey("ventas"))
+            {
+                <text>
+                setTimeout(() => {
+                    generarGrafico();
+                }, 500);
+                </text>
+            }
+        });
+    </script>
+}

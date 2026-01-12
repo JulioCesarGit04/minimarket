@@ -1,0 +1,404 @@
+﻿@model Capa.Dominio.Entidades.CompraDetalle
+@{
+    ViewData["Title"] = "Detalle de Compra";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="mb-0">Detalle de Compra</h3>
+            <p class="text-muted mb-0">ID: #@Model.IdCompra</p>
+        </div>
+        <div>
+            <a href="@Url.Action("Historial", "Compra")" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left"></i> Volver al Historial
+            </a>
+            <button onclick="window.print()" class="btn btn-outline-primary">
+                <i class="fas fa-print"></i> Imprimir
+            </button>
+        </div>
+    </div>
+
+    <!-- Información Principal de la Compra -->
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">Información de la Compra</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-3">
+                    <div class="mb-3">
+                        <label class="form-label text-muted small">Número de Compra</label>
+                        <p class="fs-5 fw-bold">#@Model.IdCompra</p>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="mb-3">
+                        <label class="form-label text-muted small">Fecha de Compra</label>
+                        <p class="fs-5">@Model.FechaCompra.ToString("dd/MM/yyyy HH:mm")</p>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="mb-3">
+                        <label class="form-label text-muted small">Total de la Compra</label>
+                        <p class="fs-5 fw-bold text-success">S/ @Model.CostoTotal.ToString("N2")</p>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="mb-3">
+                        <label class="form-label text-muted small">Cantidad de Productos</label>
+                        <p class="fs-5">@Model.Productos.Count</p>
+                    </div>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(Model.Descripcion))
+            {
+                <div class="row">
+                    <div class="col-12">
+                        <div class="mb-3">
+                            <label class="form-label text-muted small">Descripción</label>
+                            <p class="mb-0">@Model.Descripcion</p>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @if (!string.IsNullOrEmpty(Model.Observaciones))
+            {
+                <div class="row">
+                    <div class="col-12">
+                        <div class="mb-0">
+                            <label class="form-label text-muted small">Observaciones</label>
+                            <div class="alert alert-info py-2">
+                                <p class="mb-0">@Model.Observaciones</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Productos Comprados -->
+    <div class="card">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Productos Comprados</h5>
+            <span class="badge bg-primary">@Model.Productos.Count productos</span>
+        </div>
+        <div class="card-body p-0">
+            @if (Model.Productos.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th width="5%">#</th>
+                                <th width="15%">Código</th>
+                                <th>Producto</th>
+                                <th width="10%" class="text-center">Cantidad</th>
+                                <th width="12%" class="text-end">Precio Compra</th>
+                                <th width="12%" class="text-end">Subtotal</th>
+                                <th width="15%" class="text-center">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{
+                                int contador = 1;
+                                decimal totalGeneral = 0;
+                            }
+                            @foreach (var producto in Model.Productos)
+                            {
+                                totalGeneral += producto.SubTotal;
+                                <tr>
+                                    <td>@contador</td>
+                                    <td>
+                                        <span class="badge bg-light text-dark">@producto.CodigoBarras</span>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="flex-shrink-0 me-3">
+                                                <div class="bg-light rounded p-2 text-center" style="width: 40px; height: 40px;">
+                                                    <i class="fas fa-box text-primary"></i>
+                                                </div>
+                                            </div>
+                                            <div class="flex-grow-1">
+                                                <h6 class="mb-0">@producto.NombreProducto</h6>
+                                                <small class="text-muted">ID: @producto.IdProducto</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-primary rounded-pill px-3 py-2">
+                                            @producto.Cantidad.ToString("N2")
+                                        </span>
+                                    </td>
+                                    <td class="text-end fw-bold">
+                                        S/ @producto.PrecioCompra.ToString("N2")
+                                    </td>
+                                    <td class="text-end fw-bold text-success">
+                                        S/ @producto.SubTotal.ToString("N2")
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="btn-group" role="group">
+                                            <a href="@Url.Action("Detalle", "Producto", new { id = producto.IdProducto })"
+                                               class="btn btn-sm btn-outline-primary" title="Ver Producto">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                            <button type="button" class="btn btn-sm btn-outline-info"
+                                                    onclick="verLotesProducto(@producto.IdProducto, '@producto.NombreProducto')"
+                                                    title="Ver Lotes">
+                                                <i class="fas fa-boxes"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                contador++;
+                            }
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr>
+                                <td colspan="5" class="text-end fw-bold">TOTAL COMPRA:</td>
+                                <td class="text-end">
+                                    <h5 class="mb-0 text-success">S/ @totalGeneral.ToString("N2")</h5>
+                                </td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="text-center py-5">
+                    <div class="mb-3">
+                        <i class="fas fa-box-open fa-3x text-muted"></i>
+                    </div>
+                    <h5 class="text-muted">No hay productos en esta compra</h5>
+                    <p class="text-muted mb-0">No se registraron productos para esta compra</p>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Resumen -->
+    <div class="row mt-4">
+        <div class="col-md-4">
+            <div class="card border-primary">
+                <div class="card-body text-center">
+                    <div class="mb-2">
+                        <i class="fas fa-boxes fa-2x text-primary"></i>
+                    </div>
+                    <h5 class="card-title">Productos</h5>
+                    <h2 class="text-primary">@Model.Productos.Count</h2>
+                    <p class="text-muted small">Total de ítems comprados</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-success">
+                <div class="card-body text-center">
+                    <div class="mb-2">
+                        <i class="fas fa-money-bill-wave fa-2x text-success"></i>
+                    </div>
+                    <h5 class="card-title">Inversión Total</h5>
+                    <h2 class="text-success">S/ @Model.CostoTotal.ToString("N2")</h2>
+                    <p class="text-muted small">Monto total de la compra</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-info">
+                <div class="card-body text-center">
+                    <div class="mb-2">
+                        <i class="fas fa-calendar-alt fa-2x text-info"></i>
+                    </div>
+                    <h5 class="card-title">Fecha</h5>
+                    <h4 class="text-info">@Model.FechaCompra.ToString("dd/MM/yyyy")</h4>
+                    <p class="text-muted small">@Model.FechaCompra.ToString("HH:mm") hrs</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Botones de Acción -->
+    <div class="d-flex justify-content-between mt-4">
+        <div>
+            <a href="@Url.Action("Historial", "Compra")" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left"></i> Volver al Historial
+            </a>
+        </div>
+        <div>
+            <button type="button" class="btn btn-primary" onclick="imprimirDetalle()">
+                <i class="fas fa-print"></i> Imprimir Detalle
+            </button>
+            <button type="button" class="btn btn-success" onclick="exportarPDF()">
+                <i class="fas fa-file-pdf"></i> Exportar PDF
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para ver lotes del producto -->
+<div class="modal fade" id="modalLotes" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalLotesTitle">Lotes del Producto</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="lotesContainer">
+                    <!-- Los lotes se cargarán aquí via AJAX -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- CSS adicional -->
+<style>
+    .table th {
+        font-weight: 600;
+        font-size: 0.875rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        border-bottom: 2px solid #dee2e6;
+    }
+
+    .table td {
+        vertical-align: middle;
+    }
+
+    .card {
+        border: none;
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+        border-radius: 0.5rem;
+    }
+
+    .card-header {
+        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        border-radius: 0.5rem 0.5rem 0 0 !important;
+    }
+
+    .badge {
+        font-weight: 500;
+    }
+
+    .btn-group .btn {
+        border-radius: 0.375rem;
+    }
+</style>
+
+<!-- JavaScript -->
+@section Scripts {
+    <script>
+        function verLotesProducto(productoId, productoNombre) {
+            // Mostrar loading
+            $('#lotesContainer').html(`
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
+                    <p class="mt-2">Cargando lotes del producto...</p>
+                </div>
+            `);
+
+            // Actualizar título del modal
+            $('#modalLotesTitle').text(`Lotes: ${productoNombre}`);
+
+            // Mostrar modal
+            var modalLotes = new bootstrap.Modal(document.getElementById('modalLotes'));
+            modalLotes.show();
+
+            // Cargar lotes via AJAX
+            $.ajax({
+                url: '@Url.Action("ObtenerLotesPorProducto", "Lote")',
+                type: 'GET',
+                data: { idProducto: productoId },
+                success: function(response) {
+                    if (response.success && response.data && response.data.length > 0) {
+                        var html = `
+                            <div class="table-responsive">
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Lote</th>
+                                            <th>Vencimiento</th>
+                                            <th class="text-center">Stock</th>
+                                            <th class="text-center">Estado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>`;
+
+                        response.data.forEach(function(lote) {
+                            var estadoClass = lote.estadoVencimiento === 'VENCIDO' ? 'danger' :
+                                             lote.estadoVencimiento === 'PRÓXIMO A VENCER' ? 'warning' : 'success';
+
+                            html += `
+                                <tr>
+                                    <td><span class="badge bg-light text-dark">${lote.numeroLote}</span></td>
+                                    <td>${new Date(lote.fechaVencimiento).toLocaleDateString()}</td>
+                                    <td class="text-center">
+                                        <span class="badge bg-primary">${lote.cantidadActual}</span>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-${estadoClass}">${lote.estadoVencimiento}</span>
+                                    </td>
+                                </tr>
+                            `;
+                        });
+
+                        html += `
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="alert alert-info mt-3">
+                                <i class="fas fa-info-circle"></i> Este producto tiene ${response.data.length} lote(s) activo(s) en inventario.
+                            </div>`;
+
+                        $('#lotesContainer').html(html);
+                    } else {
+                        $('#lotesContainer').html(`
+                            <div class="text-center py-4">
+                                <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
+                                <h5 class="text-muted">No hay lotes registrados</h5>
+                                <p class="text-muted mb-0">Este producto no tiene lotes en el sistema</p>
+                            </div>
+                        `);
+                    }
+                },
+                error: function() {
+                    $('#lotesContainer').html(`
+                        <div class="alert alert-danger">
+                            <i class="fas fa-exclamation-triangle"></i> Error al cargar los lotes del producto.
+                        </div>
+                    `);
+                }
+            });
+        }
+
+        function imprimirDetalle() {
+            window.print();
+        }
+
+        function exportarPDF() {
+            // Aquí implementarías la exportación a PDF
+            // Podrías usar una librería como jsPDF o hacer una llamada al servidor
+            alert('Funcionalidad de exportación a PDF en desarrollo. Por ahora usa la opción de imprimir.');
+        }
+
+        // Inicializar tooltips
+        document.addEventListener('DOMContentLoaded', function() {
+            var tooltipTriggerList = [].slice.call(document.querySelectorAll('[title]'));
+            var tooltipList = tooltipTriggerList.map(function(tooltipTriggerEl) {
+                return new bootstrap.Tooltip(tooltipTriggerEl);
+            });
+        });
+    </script>
+}

@@ -1,0 +1,176 @@
+﻿@{
+    ViewData["Title"] = "Abrir Caja";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-lg">
+            <div class="card-header bg-success text-white">
+                <div class="text-center">
+                    <h4 class="mb-0">
+                        <i class="fas fa-unlock me-2"></i>Apertura de Caja
+                    </h4>
+                </div>
+            </div>
+
+            <div class="card-body p-5">
+                <div class="text-center mb-4">
+                    <i class="fas fa-cash-register fa-5x text-success mb-3"></i>
+                    <h5>Iniciar Jornada</h5>
+                    <p class="text-muted">
+                        Ingrese el monto inicial con el que comenzará el día
+                    </p>
+                </div>
+
+                <form method="post" asp-action="Abrir" id="formAbrirCaja">
+                    @Html.AntiForgeryToken()
+
+                    <!-- Información de Fecha -->
+                    <div class="alert alert-info mb-4">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <i class="fas fa-calendar-alt me-2"></i>
+                                <strong>Fecha:</strong> @DateTime.Now.ToString("dd/MM/yyyy")
+                            </div>
+                            <div>
+                                <i class="fas fa-clock me-2"></i>
+                                <strong>Hora:</strong> @DateTime.Now.ToString("HH:mm")
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Monto Inicial -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">
+                            <i class="fas fa-dollar-sign me-2"></i>Monto Inicial
+                        </label>
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text bg-success text-white">S/</span>
+                            <input type="number"
+                                   class="form-control form-control-lg text-center"
+                                   name="montoInicial"
+                                   id="txtMontoInicial"
+                                   placeholder="0.00"
+                                   step="0.01"
+                                   min="0"
+                                   required
+                                   autofocus>
+                        </div>
+                        <div class="form-text">
+                            💡 Ingrese el dinero en efectivo con el que iniciará el día
+                        </div>
+                    </div>
+
+                    <!-- Botones de Montos Sugeridos -->
+                    <div class="mb-4">
+                        <label class="form-label small text-muted">Montos Sugeridos:</label>
+                        <div class="d-grid gap-2">
+                            <div class="btn-group">
+                                <button type="button" class="btn btn-outline-secondary" onclick="setMonto(50)">S/ 50</button>
+                                <button type="button" class="btn btn-outline-secondary" onclick="setMonto(100)">S/ 100</button>
+                                <button type="button" class="btn btn-outline-secondary" onclick="setMonto(200)">S/ 200</button>
+                                <button type="button" class="btn btn-outline-secondary" onclick="setMonto(500)">S/ 500</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (TempData["Error"] != null)
+                    {
+                        <div class="alert alert-danger">
+                            <i class="fas fa-exclamation-circle me-2"></i>
+                            @TempData["Error"]
+                        </div>
+                    }
+
+                    @if (TempData["Warning"] != null)
+                    {
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            @TempData["Warning"]
+                        </div>
+                    }
+
+                    <!-- Confirmación -->
+                    <div class="alert alert-warning mb-4">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Importante:</strong> Verifique que el monto ingresado sea correcto antes de continuar.
+                    </div>
+
+                    <!-- Botones de Acción -->
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-success btn-lg" id="btnAbrir">
+                            <i class="fas fa-unlock me-2"></i>
+                            <span class="fw-bold">ABRIR CAJA</span>
+                        </button>
+                        <a href="@Url.Action("Index", "Caja")" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left me-2"></i>Cancelar
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Información Adicional -->
+        <div class="card border-0 shadow-sm mt-4">
+            <div class="card-header bg-white">
+                <h6 class="mb-0">
+                    <i class="fas fa-lightbulb me-2"></i>Consejos
+                </h6>
+            </div>
+            <div class="card-body">
+                <ul class="mb-0 small">
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        El monto inicial debe ser el efectivo real en caja
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        Asegúrese de contar bien el dinero antes de ingresar el monto
+                    </li>
+                    <li class="mb-2">
+                        <i class="fas fa-check text-success me-2"></i>
+                        Una vez abierta, podrá realizar ventas inmediatamente
+                    </li>
+                    <li>
+                        <i class="fas fa-check text-success me-2"></i>
+                        Recuerde cerrar la caja al finalizar el día
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function setMonto(monto) {
+            document.getElementById('txtMontoInicial').value = monto.toFixed(2);
+            document.getElementById('txtMontoInicial').focus();
+        }
+
+        // Validación antes de enviar
+        document.getElementById('formAbrirCaja').addEventListener('submit', function(e) {
+            const monto = parseFloat(document.getElementById('txtMontoInicial').value);
+
+            if (isNaN(monto) || monto < 0) {
+                e.preventDefault();
+                alert('Por favor, ingrese un monto válido');
+                return false;
+            }
+
+            // Confirmación
+            if (!confirm(`¿Está seguro de abrir la caja con S/ ${monto.toFixed(2)}?`)) {
+                e.preventDefault();
+                return false;
+            }
+
+            // Deshabilitar botón para evitar doble clic
+            const btn = document.getElementById('btnAbrir');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Abriendo...';
+        });
+
+        // Auto-focus en el input
+        document.getElementById('txtMontoInicial').focus();
+    </script>
+}

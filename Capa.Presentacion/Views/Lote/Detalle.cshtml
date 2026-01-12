@@ -1,0 +1,707 @@
+﻿@model dynamic
+
+@{
+    ViewData["Title"] = "Detalle del Lote";
+
+    // Manejar diferentes tipos de modelos
+    var detalle = Model as Dictionary<string, object>;
+    var lote = detalle != null && detalle.ContainsKey("lote") ? detalle["lote"] as dynamic : null;
+    var movimientos = detalle != null && detalle.ContainsKey("movimientos") ? detalle["movimientos"] as List<dynamic> : new List<dynamic>();
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">
+            <i class="fas fa-info-circle me-2 text-primary"></i>Detalle del Lote
+        </h2>
+        <p class="text-muted mb-0">Información completa del lote</p>
+    </div>
+    <div>
+        <a href="@Url.Action("Index", "Lote")" class="btn btn-outline-primary">
+            <i class="fas fa-arrow-left me-2"></i>Volver a Lotes
+        </a>
+        @if (lote != null)
+        {
+            <button class="btn btn-primary" onclick="window.print()">
+                <i class="fas fa-print me-2"></i>Imprimir
+            </button>
+        }
+    </div>
+</div>
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger mb-4">
+        <i class="fas fa-exclamation-triangle me-2"></i>
+        @TempData["Error"]
+    </div>
+}
+
+@if (lote == null)
+{
+    <div class="alert alert-warning">
+        <i class="fas fa-exclamation-circle me-2"></i>
+        <strong>Lote no encontrado</strong>
+        <p class="mb-0">El lote solicitado no existe o no se pudo cargar.</p>
+    </div>
+}
+else
+{
+    <!-- Tarjetas de Información -->
+    <div class="row g-4 mb-4">
+        <!-- Información Principal -->
+        <div class="col-md-8">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-box me-2"></i>Información del Lote
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label small text-muted">Número de Lote</label>
+                                <div class="h5 fw-bold text-primary">@(lote.NumeroLote ?? "N/A")</div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small text-muted">Producto</label>
+                                <div>
+                                    <div class="fw-bold">@(lote.NombreProducto ?? "Producto")</div>
+                                    <small class="text-muted">@(lote.CodigoBarras ?? "Sin código")</small>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small text-muted">Categoría</label>
+                                <div>@(lote.NombreCategoria ?? "Sin categoría")</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label small text-muted">Estado</label>
+                                <div>
+                                    @{
+                                        var estadoClass = "success";
+                                        var estadoTexto = "Activo";
+                                        var icono = "check-circle";
+
+                                        var cantidadActual = lote.CantidadActual != null ? Convert.ToDecimal(lote.CantidadActual) : 0;
+                                        var fechaVencimiento = lote.FechaVencimiento != null ? Convert.ToDateTime(lote.FechaVencimiento) : DateTime.MaxValue;
+                                        var diasParaVencer = lote.DiasParaVencer != null ? Convert.ToInt32(lote.DiasParaVencer) : 999;
+
+                                        if (cantidadActual <= 0)
+                                        {
+                                            estadoClass = "secondary";
+                                            estadoTexto = "Agotado";
+                                            icono = "times-circle";
+                                        }
+                                        else if (fechaVencimiento <= DateTime.Now)
+                                        {
+                                            estadoClass = "danger";
+                                            estadoTexto = "Vencido";
+                                            icono = "calendar-times";
+                                        }
+                                        else if (diasParaVencer <= 7)
+                                        {
+                                            estadoClass = "warning";
+                                            estadoTexto = "Próximo a Vencer";
+                                            icono = "exclamation-triangle";
+                                        }
+                                    }
+                                    <span class="badge bg-@estadoClass">
+                                        <i class="fas fa-@icono me-1"></i>@estadoTexto
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small text-muted">ID del Lote</label>
+                                <div>#@(lote.IdLote ?? "0")</div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small text-muted">ID del Producto</label>
+                                <div>#@(lote.IdProducto ?? "0")</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stock y Vencimiento -->
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-chart-bar me-2"></i>Stock y Vencimiento
+                    </h5>
+                </div>
+                <div class="card-body">
+                    @{
+                        var cantidadInicial = lote.CantidadInicial != null ? Convert.ToDecimal(lote.CantidadInicial) : 0;
+                        var fechaIngreso = lote.FechaIngreso != null ? Convert.ToDateTime(lote.FechaIngreso) : DateTime.Now;
+                    }
+
+                    <div class="text-center mb-4">
+                        @if (cantidadInicial > 0)
+                        {
+                            var porcentaje = (cantidadActual / cantidadInicial) * 100;
+                            var color = porcentaje > 50 ? "success" : porcentaje > 25 ? "warning" : "danger";
+
+                            <div class="position-relative d-inline-block">
+                                <div class="circular-progress" data-percentage="@porcentaje" data-color="@color">
+                                    <div class="inner">
+                                        <div class="percentage">@porcentaje.ToString("N0")%</div>
+                                        <div class="label">Stock</div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="text-muted">Sin información de stock inicial</div>
+                        }
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="small text-muted">Stock Actual</span>
+                            <span class="fw-bold">@cantidadActual.ToString("N2")</span>
+                        </div>
+                        @if (cantidadInicial > 0)
+                        {
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="small text-muted">Stock Inicial</span>
+                                <span class="text-muted">@cantidadInicial.ToString("N2")</span>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span class="small text-muted">Consumido</span>
+                                <span class="text-muted">@((cantidadInicial - cantidadActual).ToString("N2"))</span>
+                            </div>
+                        }
+                    </div>
+
+                    <hr>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small text-muted">Fecha de Vencimiento</span>
+                            <span class="fw-bold @(fechaVencimiento <= DateTime.Now ? "text-danger" : "")">
+                                @fechaVencimiento.ToString("dd/MM/yyyy")
+                            </span>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span class="small text-muted">Días Restantes</span>
+                            <span class="badge bg-@(diasParaVencer < 0 ? "danger" : diasParaVencer <= 7 ? "warning" : "success")">
+                                @if (diasParaVencer < 0)
+                                {
+                                    @:Vencido hace @(-diasParaVencer) días
+                                }
+                                else if (diasParaVencer == 0)
+                                {
+                                    @:Vence hoy
+                                }
+                                else
+                                {
+                                    @:@diasParaVencer días
+                                }
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="small text-muted">
+                        <i class="fas fa-calendar-alt me-1"></i>
+                        Ingreso: @fechaIngreso.ToString("dd/MM/yyyy")
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Historial de Movimientos -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">
+                <i class="fas fa-history me-2"></i>Historial de Movimientos
+            </h5>
+            <div>
+                <span class="badge bg-info">@(movimientos?.Count ?? 0) movimientos</span>
+            </div>
+        </div>
+
+        <div class="card-body p-0">
+            @if (movimientos != null && movimientos.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Fecha y Hora</th>
+                                <th>Tipo</th>
+                                <th>Cantidad</th>
+                                <th>Observaciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var movimiento in movimientos.OrderByDescending(m => m.FechaMovimiento))
+                            {
+                                var tipoMovimiento = movimiento.TipoMovimiento?.ToString() ?? "DESCONOCIDO";
+                                var tipoClass = tipoMovimiento switch
+                                {
+                                    "ENTRADA" => "success",
+                                    "SALIDA" => "danger",
+                                    "AJUSTE" => "warning",
+                                    "VENCIO" => "secondary",
+                                    _ => "info"
+                                };
+
+                                var tipoIcon = tipoMovimiento switch
+                                {
+                                    "ENTRADA" => "fas fa-arrow-down",
+                                    "SALIDA" => "fas fa-arrow-up",
+                                    "AJUSTE" => "fas fa-adjust",
+                                    "VENCIO" => "fas fa-calendar-times",
+                                    _ => "fas fa-exchange-alt"
+                                };
+
+                                <tr>
+                                    <td>
+                                        @if (movimiento.FechaMovimiento != null)
+                                        {
+                                            var fechaMov = Convert.ToDateTime(movimiento.FechaMovimiento);
+                                            @fechaMov.ToString("dd/MM/yyyy")
+                                            <br>
+                                            <small class="text-muted">@fechaMov.ToString("HH:mm:ss")</small>
+                                        }
+                                        else
+                                        {
+                                            @:N/A
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-@tipoClass">
+                                            <i class="@tipoIcon me-1"></i>@tipoMovimiento
+                                        </span>
+                                    </td>
+                                    <td class="@(tipoMovimiento == "ENTRADA" ? "text-success" : "text-danger")">
+                                        @if (tipoMovimiento == "ENTRADA")
+                                        {
+                                            @:+
+                                        }
+                                        else
+                                        {
+                                            @:-
+                                        }
+                                        @(movimiento.Cantidad?.ToString("N2") ?? "0.00")
+                                    </td>
+                                    <td>
+                                        <small class="text-muted">@(movimiento.Observaciones?.ToString() ?? "Sin observaciones")</small>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="text-center py-5">
+                    <i class="fas fa-history fa-3x text-muted mb-3"></i>
+                    <h5 class="text-muted">No hay movimientos registrados</h5>
+                    <p class="text-muted">Este lote no tiene historial de movimientos.</p>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Acciones Rápidas -->
+    <div class="card border-0 shadow-sm mt-4">
+        <div class="card-header bg-white">
+            <h5 class="mb-0">
+                <i class="fas fa-cogs me-2"></i>Acciones del Lote
+            </h5>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                @if (cantidadActual > 0)
+                {
+                    <div class="col-md-4">
+                        <button class="btn btn-outline-warning w-100"
+                                onclick="reducirLote(@(lote.IdLote ?? 0), '@(lote.NombreProducto?.ToString()?.Replace("'", "\\'") ?? "Producto")')">
+                            <i class="fas fa-minus-circle me-2"></i>
+                            Reducir Stock
+                        </button>
+                    </div>
+
+                    @if (fechaVencimiento <= DateTime.Now)
+                    {
+                        <div class="col-md-4">
+                            <button class="btn btn-outline-danger w-100"
+                                    onclick="marcarVencido(@(lote.IdLote ?? 0), '@(lote.NombreProducto?.ToString()?.Replace("'", "\\'") ?? "Producto")')">
+                                <i class="fas fa-calendar-times me-2"></i>
+                                Marcar como Vencido
+                            </button>
+                        </div>
+                    }
+
+                    <div class="col-md-4">
+                        <a href="@Url.Action("EditarProducto", "Almacen", new { id = lote.IdProducto })"
+                           class="btn btn-outline-info w-100">
+                            <i class="fas fa-box me-2"></i>
+                            Ver Producto
+                        </a>
+                    </div>
+                }
+                else
+                {
+                    <div class="col-md-12">
+                        <div class="alert alert-info mb-0">
+                            <i class="fas fa-info-circle me-2"></i>
+                            Este lote está agotado. No hay acciones disponibles.
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Modal: Reducir Lote -->
+<div class="modal fade" id="modalReducirLote" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-minus-circle me-2"></i>Reducir Stock del Lote
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formReducirLote">
+                <div class="modal-body">
+                    <input type="hidden" id="loteIdReducir">
+                    <div class="mb-3">
+                        <label class="form-label">Producto</label>
+                        <input type="text" class="form-control" id="productoNombreReducir" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Cantidad a Reducir *</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" id="cantidadReducir"
+                                   step="0.01" min="0.01" required>
+                            <span class="input-group-text">unidades</span>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Motivo *</label>
+                        <select class="form-select" id="motivoReducir" required>
+                            <option value="">Seleccionar motivo</option>
+                            <option value="MERMA">Merma/Pérdida</option>
+                            <option value="DANADO">Producto Dañado</option>
+                            <option value="PRUEBA">Prueba/Calidad</option>
+                            <option value="VENTA">Venta (no registrada)</option>
+                            <option value="DONACION">Donación</option>
+                            <option value="OTRO">Otro</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Observaciones</label>
+                        <textarea class="form-control" id="observacionesReducir" rows="3"
+                                  placeholder="Detalles adicionales sobre la reducción..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger">Reducir Stock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Inicialización
+        document.addEventListener('DOMContentLoaded', function() {
+            inicializarGraficoCircular();
+
+            // Mostrar mensaje de éxito si existe
+            @if (TempData["Success"] != null)
+            {
+                    <text>
+                    mostrarMensaje('success', '@Html.Raw(TempData["Success"])');
+                    </text>
+            }
+        });
+
+        // Inicializar gráfico circular de porcentaje
+        function inicializarGraficoCircular() {
+            document.querySelectorAll('.circular-progress').forEach(progress => {
+                const percentage = parseFloat(progress.getAttribute('data-percentage'));
+                const color = progress.getAttribute('data-color');
+
+                // Crear SVG para el círculo de progreso
+                const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+                svg.setAttribute("width", "120");
+                svg.setAttribute("height", "120");
+                svg.setAttribute("viewBox", "0 0 120 120");
+
+                // Fondo del círculo
+                const backgroundCircle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                backgroundCircle.setAttribute("cx", "60");
+                backgroundCircle.setAttribute("cy", "60");
+                backgroundCircle.setAttribute("r", "54");
+                backgroundCircle.setAttribute("fill", "none");
+                backgroundCircle.setAttribute("stroke", "#e9ecef");
+                backgroundCircle.setAttribute("stroke-width", "12");
+
+                // Círculo de progreso
+                const progressCircle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                progressCircle.setAttribute("cx", "60");
+                progressCircle.setAttribute("cy", "60");
+                progressCircle.setAttribute("r", "54");
+                progressCircle.setAttribute("fill", "none");
+                progressCircle.setAttribute("stroke", getColorValue(color));
+                progressCircle.setAttribute("stroke-width", "12");
+                progressCircle.setAttribute("stroke-linecap", "round");
+                progressCircle.setAttribute("transform", "rotate(-90 60 60)");
+
+                // Calcular el dasharray basado en el porcentaje
+                const circumference = 2 * Math.PI * 54;
+                const dashoffset = circumference - (percentage / 100) * circumference;
+                progressCircle.setAttribute("stroke-dasharray", circumference);
+                progressCircle.setAttribute("stroke-dashoffset", dashoffset);
+
+                svg.appendChild(backgroundCircle);
+                svg.appendChild(progressCircle);
+                progress.prepend(svg);
+            });
+        }
+
+        function getColorValue(color) {
+            switch(color) {
+                case 'success': return '#10b981';
+                case 'warning': return '#f59e0b';
+                case 'danger': return '#ef4444';
+                default: return '#3b82f6';
+            }
+        }
+
+        // Reducir lote
+        function reducirLote(idLote, nombreProducto) {
+            @if (lote != null)
+            {
+                    var cantidadActual = lote.CantidadActual != null ? Convert.ToDecimal(lote.CantidadActual) : 0;
+                    <text>
+                    const stockDisponible = @cantidadActual;
+
+                    document.getElementById('loteIdReducir').value = idLote;
+                    document.getElementById('productoNombreReducir').value = nombreProducto;
+                    document.getElementById('cantidadReducir').max = stockDisponible;
+                    document.getElementById('cantidadReducir').value = stockDisponible;
+
+                    const modal = new bootstrap.Modal(document.getElementById('modalReducirLote'));
+                    modal.show();
+                    </text>
+            }
+        }
+
+        // Marcar como vencido
+        function marcarVencido(idLote, nombreProducto) {
+            if (!confirm('¿Marcar el lote como vencido?')) return;
+
+            fetch('/Lote/MarcarVencido', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                },
+                body: JSON.stringify({ idLote: idLote })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    mostrarMensaje('success', data.mensaje);
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    mostrarMensaje('error', data.mensaje);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                mostrarMensaje('error', 'Error al marcar como vencido');
+            });
+        }
+
+        // Formulario reducir lote
+        document.getElementById('formReducirLote').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const idLote = document.getElementById('loteIdReducir').value;
+            const cantidad = document.getElementById('cantidadReducir').value;
+            const motivo = document.getElementById('motivoReducir').value;
+            const observaciones = document.getElementById('observacionesReducir').value;
+
+            if (!cantidad || cantidad <= 0) {
+                mostrarMensaje('error', 'Ingrese una cantidad válida');
+                return;
+            }
+
+            if (!motivo) {
+                mostrarMensaje('error', 'Seleccione un motivo');
+                return;
+            }
+
+            fetch('/Lote/ReducirLote', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                },
+                body: JSON.stringify({
+                    idLote: parseInt(idLote),
+                    cantidad: parseFloat(cantidad),
+                    motivo: motivo + (observaciones ? ': ' + observaciones : '')
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    mostrarMensaje('success', data.mensaje);
+                    bootstrap.Modal.getInstance(document.getElementById('modalReducirLote')).hide();
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    mostrarMensaje('error', data.mensaje);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                mostrarMensaje('error', 'Error al reducir lote');
+            });
+        });
+
+        // Función para mostrar mensajes
+        function mostrarMensaje(tipo, mensaje, duracion = 3000) {
+            // Eliminar mensajes anteriores
+            document.querySelectorAll('.alert-fixed').forEach(el => el.remove());
+
+            const alertDiv = document.createElement('div');
+            alertDiv.className = 'alert alert-' + tipo + ' alert-dismissible fade show alert-fixed';
+            alertDiv.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 9999; min-width: 300px; max-width: 400px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);';
+            alertDiv.innerHTML = '<div class="d-flex align-items-center"><i class="fas fa-' + (tipo === 'success' ? 'check-circle' : tipo === 'error' ? 'exclamation-circle' : 'info-circle') + ' fa-lg me-3"></i><div class="flex-grow-1">' + mensaje + '</div><button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button></div>';
+            document.body.appendChild(alertDiv);
+
+            // Auto-remover después del tiempo especificado
+            setTimeout(() => {
+                if (alertDiv.parentNode) {
+                    alertDiv.remove();
+                }
+            }, duracion);
+        }
+
+        // Atajos de teclado
+        document.addEventListener('keydown', function(e) {
+            // Ctrl+P: Imprimir
+            if (e.ctrlKey && e.key === 'p') {
+                e.preventDefault();
+                window.print();
+            }
+            // Escape: Volver atrás
+            if (e.key === 'Escape') {
+                window.history.back();
+            }
+        });
+    </script>
+
+    <style>
+        .circular-progress {
+            width: 120px;
+            height: 120px;
+            position: relative;
+            display: inline-block;
+        }
+
+            .circular-progress svg {
+                position: absolute;
+                top: 0;
+                left: 0;
+            }
+
+            .circular-progress .inner {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                text-align: center;
+                width: 100%;
+            }
+
+            .circular-progress .percentage {
+                font-size: 1.5rem;
+                font-weight: bold;
+                margin-bottom: 0.25rem;
+            }
+
+            .circular-progress .label {
+                font-size: 0.75rem;
+                color: #64748b;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+            }
+
+        .table th {
+            font-weight: 600;
+            font-size: 0.875rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+        }
+
+        .badge.bg-success {
+            background-color: #10b981 !important;
+        }
+
+        .badge.bg-warning {
+            background-color: #f59e0b !important;
+        }
+
+        .badge.bg-danger {
+            background-color: #ef4444 !important;
+        }
+
+        .badge.bg-info {
+            background-color: #3b82f6 !important;
+        }
+
+        .alert-fixed {
+            animation: slideInRight 0.3s ease-out;
+        }
+
+        @@keyframes slideInRight {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        @@media print {
+            .btn, .modal, .alert-fixed {
+                display: none !important;
+            }
+
+            .card {
+                border: 1px solid #dee2e6 !important;
+                box-shadow: none !important;
+            }
+
+            .card-header {
+                background-color: #f8f9fa !important;
+                color: #212529 !important;
+            }
+        }
+    </style>
+}

@@ -1,0 +1,214 @@
+﻿@model List<Capa.Dominio.Entidades.Categoria>
+@{
+    ViewData["Title"] = "Gestión de Categorías";
+}
+
+<!-- Encabezado -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">
+            <i class="fas fa-tags me-2"></i>Gestión de Categorías
+        </h2>
+        <p class="text-muted mb-0">Organice sus productos por categorías</p>
+    </div>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCategoria">
+        <i class="fas fa-plus-circle me-2"></i>Nueva Categoría
+    </button>
+</div>
+
+<!-- Estadísticas -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">Total Categorías</small>
+                        <h4 class="mb-0 text-primary">@Model.Count</h4>
+                    </div>
+                    <div class="rounded-circle bg-primary bg-opacity-10 p-3">
+                        <i class="fas fa-folder fa-2x text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">Activas</small>
+                        <h4 class="mb-0 text-success">@Model.Count(c => c.Estado)</h4>
+                    </div>
+                    <div class="rounded-circle bg-success bg-opacity-10 p-3">
+                        <i class="fas fa-check-circle fa-2x text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <small class="text-muted d-block">Inactivas</small>
+                        <h4 class="mb-0 text-secondary">@Model.Count(c => !c.Estado)</h4>
+                    </div>
+                    <div class="rounded-circle bg-secondary bg-opacity-10 p-3">
+                        <i class="fas fa-ban fa-2x text-secondary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Lista de Categorías -->
+<div class="row g-4">
+    @if (Model.Any())
+    {
+        foreach (var categoria in Model.OrderBy(c => c.NombreCategoria))
+        {
+            <div class="col-md-6 col-lg-4">
+                <div class="card border-0 shadow-sm h-100 @(categoria.Estado ? "" : "opacity-75")">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <div class="flex-grow-1">
+                                <h5 class="mb-1">
+                                    <i class="fas fa-folder me-2 text-primary"></i>
+                                    @categoria.NombreCategoria
+                                </h5>
+                                @if (!string.IsNullOrEmpty(categoria.Descripcion))
+                                {
+                                    <p class="text-muted small mb-0">@categoria.Descripcion</p>
+                                }
+                            </div>
+                            @if (categoria.Estado)
+                            {
+                                <span class="badge bg-success">
+                                    <i class="fas fa-check me-1"></i>Activa
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">
+                                    <i class="fas fa-ban me-1"></i>Inactiva
+                                </span>
+                            }
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center text-muted small mb-3">
+                            <span>
+                                <i class="fas fa-calendar me-1"></i>
+                                Creada: @categoria.FechaCreacion.ToString("dd/MM/yyyy")
+                            </span>
+                        </div>
+
+                        <div class="btn-group w-100">
+                            <button type="button"
+                                    class="btn btn-outline-primary btn-sm"
+                                    onclick="editarCategoria(@categoria.IdCategoria, '@categoria.NombreCategoria.Replace("'", "\\'")' , '@(categoria.Descripcion?.Replace("'", "\\'") ?? "")')">
+                                <i class="fas fa-edit me-1"></i>Editar
+                            </button>
+                            <button type="button"
+                                    class="btn btn-outline-@(categoria.Estado ? "danger" : "success") btn-sm"
+                                    onclick="cambiarEstado(@categoria.IdCategoria, @categoria.Estado.ToString().ToLower())">
+                                <i class="fas fa-@(categoria.Estado ? "ban" : "check") me-1"></i>
+                                @(categoria.Estado ? "Desactivar" : "Activar")
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body text-center py-5">
+                    <i class="fas fa-folder-open fa-4x text-muted mb-3"></i>
+                    <h5 class="text-muted">No hay categorías registradas</h5>
+                    <p class="text-muted">Comience agregando su primera categoría</p>
+                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCategoria">
+                        <i class="fas fa-plus-circle me-2"></i>Crear Primera Categoría
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Modal Categoría -->
+@await Html.PartialAsync("_ModalCategoria")
+
+@section Scripts {
+    <script>
+        function editarCategoria(id, nombre, descripcion) {
+            document.getElementById('modalTitle').textContent = 'Editar Categoría';
+            document.getElementById('categoriaId').value = id;
+            document.getElementById('txtNombreCategoria').value = nombre;
+            document.getElementById('txtDescripcion').value = descripcion || '';
+            document.getElementById('btnGuardar').textContent = 'Actualizar';
+
+            const modal = new bootstrap.Modal(document.getElementById('modalCategoria'));
+            modal.show();
+        }
+
+        function cambiarEstado(id, estadoActual) {
+            const nuevoEstado = !estadoActual;
+            const accion = nuevoEstado ? 'activar' : 'desactivar';
+
+            if (confirm(`¿Está seguro de ${accion} esta categoría?`)) {
+                fetch('@Url.Action("CambiarEstadoCategoria", "Almacen")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ id: id, estado: nuevoEstado })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showNotification('success', data.mensaje);
+                        setTimeout(() => location.reload(), 1000);
+                    } else {
+                        showNotification('error', data.mensaje);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showNotification('error', 'Error al cambiar el estado');
+                });
+            }
+        }
+
+        function showNotification(type, message) {
+            const colors = {
+                success: '#10b981',
+                error: '#ef4444',
+                warning: '#f59e0b',
+                info: '#3b82f6'
+            };
+
+            const toast = document.createElement('div');
+            toast.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: ${colors[type]};
+                color: white;
+                padding: 1rem 1.5rem;
+                border-radius: 0.5rem;
+                box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+                z-index: 9999;
+            `;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+
+            setTimeout(() => toast.remove(), 3000);
+        }
+    </script>
+}
